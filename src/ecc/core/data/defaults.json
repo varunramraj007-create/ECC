@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "onboarding_done": false,
+  "editor": {
+    "font_family": "Consolas",
+    "font_size": 13,
+    "tab_width": 4,
+    "insert_spaces": true,
+    "auto_indent": true,
+    "auto_close_brackets": true,
+    "bracket_matching": true,
+    "highlight_current_line": true,
+    "show_line_numbers": true,
+    "word_wrap": false,
+    "restore_session": true
+  },
+  "terminal": {
+    "shell": "",
+    "font_family": "Consolas",
+    "font_size": 12,
+    "scrollback": 5000,
+    "max_history": 2000,
+    "default_cwd": ""
+  },
+  "execution": {
+    "python_executable": "",
+    "node_executable": "",
+    "gcc_executable": "",
+    "gxx_executable": "",
+    "timeout_seconds": 30.0,
+    "capture_memory": true,
+    "sandbox_enabled": true,
+    "allowed_write_roots": [],
+    "allow_network": false
+  },
+  "ai": {
+    "default_provider": "none",
+    "default_model": "",
+    "max_context_tokens": 24000,
+    "temperature": 0.2,
+    "stream": true,
+    "request_timeout": 120.0,
+    "max_retries": 2,
+    "send_telemetry": false
+  },
+  "embedded": {
+    "default_baud": 115200,
+    "default_port": "",
+    "monitor_history": 5000,
+    "auto_detect_interval": 3.0,
+    "plot_buffer": 2000
+  },
+  "vision": {
+    "capture_device": 0,
+    "capture_width": 1280,
+    "capture_height": 720,
+    "save_dir": "",
+    "detections_db_limit": 500,
+    "tesseract_cmd": ""
+  },
+  "git": {
+    "default_branch": "main",
+    "diff_context_lines": 3,
+    "graph_max_commits": 300,
+    "auto_fetch_minutes": 5,
+    "redact_secrets": true
+  },
+  "monitor": {
+    "refresh_interval": 2.0,
+    "history_points": 120,
+    "disk_paths": [],
+    "network_interfaces": [],
+    "temperature": true
+  },
+  "ui": {
+    "theme": "dark",
+    "accent": "#4c8dff",
+    "font_family": "Segoe UI",
+    "font_size": 10,
+    "show_status_bar": true,
+    "restore_layout": true,
+    "confirm_destructive_actions": true
+  }
+}

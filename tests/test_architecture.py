@@ -1,0 +1,223 @@
+"""Architecture tests: the module contract, enforced mechanically.
+
+Rules (see ``docs/module-contract.md``):
+
+* headless files (``service.py`` plus the named helper modules) must not
+  import ``PySide6.QtWidgets`` - services run without a display,
+* headless files must not import another module's service/client/view at
+  *module top level* (lazy, function-level imports of the Qt-free execution
+  engine are tolerated),
+* views must not touch the database directly (no sqlalchemy, no repositories,
+  no ``.session()`` calls),
+* every entry in ``MODULES`` resolves to a package exposing ``register`` and
+  ``create_view``,
+* every service registers headlessly under its module id.
+"""
+
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from ecc.modules import MODULES  # noqa: E402
+
+# Files that must stay Qt-free, per module: service.py plus these helpers.
+HEADLESS = {
+    "ai": ["service.py", "providers.py", "context.py", "prompts.py"],
+    "dsa": ["service.py", "judge.py", "problem_bank.py"],
+    "embedded": ["service.py", "serial.py"],
+    "execution": ["engine.py"],
+    "git": ["service.py", "client.py"],
+    "ide": ["service.py", "symbols.py", "highlighter.py"],
+    "learning": ["service.py"],
+    "home": ["service.py"],
+    "projects": ["service.py"],
+    "tasks": ["service.py"],
+    "notes": ["service.py"],
+    "database": ["service.py"],
+    "monitor": ["service.py"],
+    "settings": ["service.py"],
+    "terminal": ["service.py", "shells.py", "history.py", "explainer.py"],
+    "vision": ["service.py", "pipeline.py"],
+    "workspace": ["service.py"],
+}
+
+
+def _module_files(module_id: str, names: list[str]) -> list[Path]:
+    base = SRC / "ecc" / "modules" / module_id
+    return [base / name for name in names if (base / name).is_file()]
+
+
+def _top_level_imports(path: Path) -> list[str]:
+    """Module-level ``from x import …`` / ``import x`` targets only."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    targets: list[str] = []
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            targets.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            targets.append(node.module)
+    return targets
+
+
+class TestHeadless:
+    @pytest.mark.parametrize("module_id", sorted(HEADLESS))
+    def test_service_file_exists(self, module_id: str):
+        base = SRC / "ecc" / "modules" / module_id
+        assert (base / "service.py").is_file() or module_id == "execution", (
+            f"{module_id} has no service.py"
+        )
+
+    @pytest.mark.parametrize("module_id", sorted(HEADLESS))
+    def test_no_qt_widgets(self, module_id: str):
+        offenders = []
+        for path in _module_files(module_id, HEADLESS[module_id]):
+            for target in _top_level_imports(path):
+                if target.startswith("PySide6.QtWidgets"):
+                    offenders.append(f"{path.name}: {target}")
+            # function-level imports are tolerable only outside service.py
+            if path.name != "service.py":
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    mods = (
+                        [a.name for a in node.names]
+                        if isinstance(node, ast.Import)
+                        else [node.module or ""]
+                    )
+                    for mod in mods:
+                        if "QtWidgets" in mod:
+                            offenders.append(f"{path.name} (nested): {mod}")
+        assert not offenders, f"QtWidgets in headless files: {offenders}"
+
+    @pytest.mark.parametrize("module_id", sorted(HEADLESS))
+    def test_no_cross_module_service_imports(self, module_id: str):
+        """A service may only use its own package (plus the Qt-free engine)."""
+        offenders = []
+        for path in _module_files(module_id, HEADLESS[module_id]):
+            for target in _top_level_imports(path):
+                if not target.startswith("ecc.modules."):
+                    continue
+                own = f"ecc.modules.{module_id}."
+                if target.startswith(own) or target == f"ecc.modules.{module_id}":
+                    continue
+                # the execution engine is headless and Qt-free: sharing it is fine
+                if target.startswith("ecc.modules.execution.engine"):
+                    continue
+                offenders.append(f"{path.name}: {target}")
+        assert not offenders, f"cross-module imports: {offenders}"
+
+
+class TestViews:
+    def _view_files(self) -> list[Path]:
+        return sorted((SRC / "ecc" / "modules").glob("*/view.py"))
+
+    def test_every_view_imports_qt(self):
+        for path in self._view_files():
+            targets = _top_level_imports(path)
+            assert any(t.startswith("PySide6") for t in targets), f"{path} imports no Qt"
+
+    def test_views_do_not_touch_the_database(self):
+        offenders = []
+        for path in self._view_files():
+            text = path.read_text(encoding="utf-8")
+            tree = ast.parse(text)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
+                    ("sqlalchemy", "ecc.data.repositories")
+                ):
+                    offenders.append(f"{path.parent.name}: {node.module}")
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name.startswith(("sqlalchemy", "ecc.data.repositories")):
+                            offenders.append(f"{path.parent.name}: {alias.name}")
+            for needle in (".session()", "session_factory()", "Database("):
+                if needle in text:
+                    offenders.append(f"{path.parent.name}: {needle}")
+        assert not offenders, f"database access in views: {offenders}"
+
+    def test_views_talk_to_services_not_clients(self):
+        """Views may use their own service; raw clients belong to services."""
+        offenders = []
+        for path in self._view_files():
+            for target in _top_level_imports(path):
+                if target.startswith("ecc.modules.") and (
+                    target.endswith(".client") or target.endswith(".judge")
+                ):
+                    offenders.append(f"{path.parent.name}: {target}")
+        assert not offenders, f"client use in views: {offenders}"
+
+
+class TestRegistry:
+    def test_module_ids_are_unique(self):
+        ids = [m.id for m in MODULES]
+        assert len(ids) == len(set(ids))
+
+    def test_expected_modules_present(self):
+        ids = {m.id for m in MODULES}
+        assert {
+            "home", "projects", "ide", "terminal", "git", "ai", "embedded",
+            "vision", "dsa", "learning", "tasks", "notes", "database",
+            "monitor", "settings",
+        } <= ids
+
+    def test_service_only_modules_are_registered_but_not_in_the_sidebar(self):
+        """A module can supply a service without owning a sidebar row.
+
+        ``workspace`` is the reason this distinction exists: Home, the IDE and
+        the status bar all call it, so it must be registered, but the user
+        reaches those features through other modules.
+        """
+        from ecc.modules import SIDEBAR
+
+        sidebar_ids = {m.id for m in SIDEBAR}
+        assert "workspace" in {m.id for m in MODULES}
+        assert "workspace" not in sidebar_ids
+        # Everything clickable must still be a real, registered module.
+        assert sidebar_ids.issubset({m.id for m in MODULES})
+        expected = [m.id for m in MODULES if m.in_sidebar]
+        assert [m.id for m in SIDEBAR] == expected
+
+    @pytest.mark.parametrize("module_id", sorted(m.id for m in MODULES))
+    def test_package_exposes_factories(self, module_id: str):
+        import importlib
+
+        package = importlib.import_module(f"ecc.modules.{module_id}")
+        assert callable(getattr(package, "register", None)), f"{module_id} has no register()"
+        assert callable(getattr(package, "create_view", None)), f"{module_id} has no create_view()"
+        assert isinstance(getattr(package, "__all__", []), list)
+
+    def test_register_all_headless(self, container, database):
+        """Every service instantiates and registers without a Qt display."""
+        import importlib
+
+        container.register(database, "database", replace=True)
+        failures = []
+        for spec in MODULES:
+            package = importlib.import_module(f"ecc.modules.{spec.id}")
+            try:
+                service = package.register(container, container.events)
+            except Exception as exc:  # noqa: BLE001 - collected, asserted below
+                failures.append(f"{spec.id}: {exc!r}")
+                continue
+            assert container.get(spec.id) is service, f"{spec.id} not registered"
+            name = getattr(service, "name", "")
+            assert name == spec.id, f"{spec.id} service reports name={name!r}"
+        assert not failures, "service registration failed:\n" + "\n".join(failures)
+
+    def test_container_start_stop_all(self, container, database):
+        import importlib
+
+        container.register(database, "database", replace=True)
+        for spec in MODULES:
+            importlib.import_module(f"ecc.modules.{spec.id}").register(container, container.events)
+        container.start_all()  # must not raise
+        container.stop_all()  # must not raise

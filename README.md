@@ -1,0 +1,76 @@
+# Engineering Command Center (ECC)
+
+A personal engineering operating environment: a single modular desktop
+application combining an IDE, terminal, Git client, AI coding assistant,
+embedded-device lab, computer-vision lab, DSA practice platform, learning
+tracker, task board, notes, local database and system monitor.
+
+Built with Python 3.12+ and PySide6, backed by a local SQLite database
+(SQLAlchemy).
+
+## Quick start
+
+```powershell
+# from the repository root
+pip install -e ".[dev]"
+
+# run the application
+ecc
+
+# open a specific project folder on start
+ecc --project D:\path\to\project
+
+# run the test suite
+python -m pytest
+```
+
+Optional extras:
+
+```powershell
+pip install -e ".[cv]"    # OpenCV capture pipelines
+pip install -e ".[ocr]"   # Tesseract OCR
+```
+
+## Layout
+
+```
+src/ecc/
+  core/        configuration, logging, event bus, services, Qt helpers
+  data/        SQLAlchemy models, sessions, migrations, repositories
+  modules/     home, projects, ide, terminal, git, ai, embedded, vision,
+               dsa, learning, tasks, notes, database, monitor, settings,
+               execution, workspace
+  ui/          application shell (sidebar, bottom panel, palette, window)
+tests/         core, data, execution, git, architecture and module tests
+docs/          module-contract.md - the rules every module follows
+              performance.md     - why the app is fast, and how to keep it so
+```
+
+Every module owns a headless `service.py` (no Qt widgets) and a `view.py`
+(PySide6 widgets). Modules communicate through the central event bus and the
+service container - never through direct imports. `tests/test_architecture.py`
+enforces these boundaries mechanically.
+
+Module views are built **lazily**, on first selection, and the rest are warmed
+in the background afterwards, so start-up does not pay for fifteen widgets the
+user has not asked for. See [docs/performance.md](docs/performance.md).
+
+## Configuration
+
+* Settings live in `<ECC_HOME>/config/settings.json` and are editable from
+  the Settings module (`ECC_HOME` defaults to the platform app-data dir).
+* Secrets (API keys, tokens) live in the OS credential manager or
+  `ECC_SECRET_*` environment variables - never in settings files.
+* The local database is SQLite at `<ECC_HOME>/<profile>/data/ecc.db`,
+  with backups under `<ECC_HOME>/<profile>/backups/`.
+
+## AI providers
+
+OpenAI, Anthropic, Gemini, Ollama (local) and an offline echo stub.
+Set the default provider in Settings; provide keys via the Credentials tab
+or environment variables. Without a key, ECC uses the echo stub so the UI
+stays fully testable offline.
+
+## License
+
+MIT

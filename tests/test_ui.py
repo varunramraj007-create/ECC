@@ -1,0 +1,406 @@
+"""UI shell tests: every view constructs offscreen, the window boots.
+
+These run with the offscreen platform plugin when no display is available,
+so they execute in CI as well as on a desktop.
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", os.environ.get("QT_QPA_PLATFORM", "offscreen"))
+
+from ecc.modules import MODULES, SIDEBAR  # noqa: E402
+
+
+@pytest.fixture
+def gui_container(qapp, database, bus, tmp_path):
+    """A container with the raw database registered, like the real bootstrap."""
+    from ecc.core.services import ServiceContainer
+
+    container = ServiceContainer(bus)
+    container.register(database, "database", replace=True)
+    return container
+
+
+@pytest.fixture
+def loaded(gui_container, bus):
+    """All module services registered (headless part of the boot)."""
+    import importlib
+
+    # Every module registers, not just the sidebar ones - the Home dashboard
+    # and status bar consume service-only modules such as ``workspace``.
+    for spec in MODULES:
+        importlib.import_module(f"ecc.modules.{spec.id}").register(gui_container, bus)
+    gui_container.start_all()
+    yield gui_container
+    gui_container.stop_all()
+
+
+class TestThemes:
+    def test_dark_and_light_differ(self):
+        from ecc.ui.theme import stylesheet
+
+        dark, light = stylesheet("dark"), stylesheet("light")
+        assert dark and light and dark != light
+
+    def test_unknown_theme_falls_back_to_dark(self):
+        from ecc.ui.theme import dark_stylesheet, stylesheet
+
+        assert stylesheet("nope") == dark_stylesheet()
+
+    def test_accent_is_applied(self):
+        from ecc.ui.theme import stylesheet
+
+        assert "#ff0000" in stylesheet("dark", accent="#ff0000")
+
+
+class TestViews:
+    @pytest.mark.parametrize("module_id", sorted(m.id for m in MODULES))
+    def test_view_constructs(self, loaded, bus, module_id: str):
+        import importlib
+
+        package = importlib.import_module(f"ecc.modules.{module_id}")
+        widget = package.create_view(loaded, bus)
+        try:
+            assert widget is not None
+            widget.show()
+        finally:
+            dispose = getattr(widget, "dispose", None)
+            if callable(dispose):
+                dispose()
+            widget.deleteLater()
+
+    def test_bottom_panel_constructs(self, loaded, bus):
+        from ecc.ui.bottom import BottomPanel
+
+        panel = BottomPanel(loaded, bus)
+        try:
+            panel.show()
+            assert panel.count() == 5
+            panel.show_tab("Logs")
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_bottom_tabs_are_lazy(self, loaded, bus, qapp):
+        """Opening the panel must not build every tab's heavy contents."""
+        from ecc.ui.bottom import BottomPanel
+
+        panel = BottomPanel(loaded, bus)
+        try:
+            panel.show()
+            # Titles are known; nothing is built yet.
+            assert [panel.tabText(i) for i in range(panel.count())] == [
+                "Terminal", "Output", "Serial", "Problems", "Logs"
+            ]
+            assert panel._built == set()
+
+            panel.ensure_tab("Problems")
+            assert "Problems" in panel._built
+            # The placeholder was swapped in place, not appended.
+            assert panel.count() == 5
+            assert panel.indexOf(panel._tabs["Problems"]) == 3
+            from ecc.ui.bottom import ProblemsPanel
+
+            assert isinstance(panel._tabs["Problems"], ProblemsPanel)
+
+            # A second visit reuses the cached widget.
+            first = panel._tabs["Problems"]
+            assert panel.ensure_tab("Problems") is first
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_bottom_tab_build_is_idempotent_under_repeat_activation(self, loaded, bus, qapp):
+        from ecc.ui.bottom import BottomPanel
+
+        panel = BottomPanel(loaded, bus)
+        try:
+            panel.show()
+            for title in ("Logs", "Problems", "Logs", "Terminal"):
+                panel.show_tab(title)
+                qapp.processEvents()
+            assert panel.count() == 5
+            assert [panel.tabText(i) for i in range(panel.count())] == [
+                "Terminal", "Output", "Serial", "Problems", "Logs"
+            ]
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_log_viewer_receives_records(self, loaded, bus, qapp):
+        from ecc.ui.bottom import LogViewer
+
+        viewer = LogViewer(bus)
+        try:
+            bus.publish("log.record", level="INFO", levelno=20, logger="test",
+                        message="hello logs", time=0.0)
+            qapp.processEvents()
+            assert "hello logs" in viewer.toPlainText()
+        finally:
+            viewer.dispose()
+            viewer.deleteLater()
+
+    def test_problems_panel_collects_errors(self, loaded, bus, qapp):
+        from ecc.core.events import Topic
+        from ecc.ui.bottom import ProblemsPanel
+
+        panel = ProblemsPanel(bus)
+        try:
+            bus.publish(Topic.ERROR_RAISED, source="unit", message="boom")
+            qapp.processEvents()
+            assert "boom" in panel.toPlainText()
+            panel.clear_problems()
+            assert panel.toPlainText() == ""
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+
+class TestPalette:
+    def test_search_finds_commands(self, loaded):
+        from ecc.core.command import Command, commands
+
+        commands.register(Command(id="test.probe", title="Probe the palette",
+                                  category="Test", handler=lambda: None))
+        try:
+            matches = commands.search("probe pal")
+            assert matches and matches[0].command.id == "test.probe"
+        finally:
+            commands.unregister("test.probe")
+
+    def test_palette_dialog_filters(self, loaded, qapp):
+        from ecc.core.command import Command, commands
+        from ecc.ui.palette import CommandPalette
+
+        commands.register(Command(id="test.palette", title="Palette probe command",
+                                  category="Test", handler=lambda: None))
+        try:
+            dialog = CommandPalette()
+            try:
+                assert dialog.results.count() > 0
+                dialog.input.setText("palette probe")
+                qapp.processEvents()
+                assert dialog.results.count() == 1
+                dialog.input.setText("definitely nothing matches this xyz")
+                qapp.processEvents()
+                assert dialog.results.count() == 0
+            finally:
+                dialog.deleteLater()
+        finally:
+            commands.unregister("test.palette")
+
+    def test_window_registers_navigation_commands(self, loaded, bus, qapp):
+        from ecc.core.command import commands
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            assert commands.get("nav.ide") is not None
+            assert commands.get("shell.palette") is not None
+            assert commands.search("go to git")
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+
+class TestMainWindow:
+    def test_builds_only_the_first_view(self, loaded, bus):
+        """Views are lazy: opening the window must not build all fifteen."""
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            assert not window._failed
+            # Only the module that was actually shown exists so far.
+            assert len(window.built_views()) == 1, sorted(window.built_views())
+            assert window.shell.current_module() in {m.id for m in SIDEBAR}
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_every_view_builds_on_demand(self, loaded, bus, qapp):
+        """Every module must still construct, just not all at start-up."""
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            for spec in SIDEBAR:
+                assert window.shell.show_module(spec.id) is True, spec.id
+                qapp.processEvents()
+            assert not window._failed, window._failed
+            assert set(window.built_views()) == {m.id for m in SIDEBAR}
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_view_build_failure_is_isolated(self, loaded, bus, qapp):
+        """One broken view must not take the window down with it."""
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            original = window._create_view
+
+            def explode(module_id):
+                if module_id == "git":
+                    raise RuntimeError("boom")
+                return original(module_id)
+
+            # The shell captured the bound method, so patch its provider.
+            window.shell._provider = explode
+            assert window.shell.show_module("git") is False
+            assert window.shell.show_module("notes") is True
+            assert "git" in window._failed
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_warming_builds_the_rest(self, loaded, bus, qapp):
+        """warm_views() must build every remaining view, one per turn."""
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            window.warm_views()
+            # The queue is one view per event-loop turn; drive the turns
+            # directly rather than waiting on the timer.
+            for _ in range(len(SIDEBAR) + 2):
+                window._warm_step()
+                qapp.processEvents()
+            assert not window._warm_timer.isActive()
+            assert set(window.built_views()) == {m.id for m in SIDEBAR}
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_dispose_reaches_every_built_view(self, loaded, bus, qapp):
+        """Teardown must dispose the views the shell owns, not an empty dict.
+
+        The view cache moved into ShellWidget during the lazy-loading change;
+        reading a stale window-local dict here disposed nothing and leaked
+        every view's bus subscriptions.
+        """
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        disposed: list[str] = []
+
+        # Visit a few modules so real views exist to be torn down.
+        for module_id in ("terminal", "notes", "tasks"):
+            assert window.shell.show_module(module_id) is True
+            qapp.processEvents()
+
+        built = dict(window.shell.views)
+        assert built, "expected some views to have been built"
+        for module_id, view in built.items():
+            if not hasattr(view, "dispose"):
+                continue
+            view.dispose = lambda mid=module_id: disposed.append(mid)
+
+        window.dispose()
+        assert sorted(disposed) == sorted(m for m in built if m in disposed)
+        assert disposed, "dispose() did not reach any view"
+
+    def test_failed_view_shows_a_message_not_an_endless_spinner(self, loaded, bus, qapp):
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            def explode(module_id):
+                if module_id == "git":
+                    raise RuntimeError("boom")
+                return None
+
+            window.shell._provider = explode
+            assert window.shell.show_module("git") is False
+            text = window.shell.placeholder.text()
+            assert "Loading" not in text, "left showing a loading spinner"
+            assert "unavailable" in text.lower()
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_navigation(self, loaded, bus, qapp):
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            for spec in SIDEBAR:
+                assert window.shell.show_module(spec.id) is True
+                qapp.processEvents()
+            assert window.shell.show_module("nope") is False
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_toggle_bottom(self, loaded, bus, qapp):
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        window.show()
+        qapp.processEvents()
+        try:
+            visible = window.bottom.isVisible()
+            window.toggle_bottom()
+            qapp.processEvents()
+            assert window.bottom.isVisible() != visible
+            window.toggle_bottom()
+            qapp.processEvents()
+            assert window.bottom.isVisible() == visible
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_layout_roundtrip(self, loaded, bus):
+        from ecc.data.repositories.activity import SettingsRepository
+        from ecc.ui.window import LAYOUT_KEY, MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            window.shell.show_module("tasks")
+            window.save_layout()
+            database = loaded.get("database")
+            db = database.database if hasattr(database, "database") else database
+            with db.session() as session:
+                saved = SettingsRepository(session).get_value(LAYOUT_KEY, None)
+            assert saved["module"] == "tasks"
+            assert "geometry" in saved
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_status_message_updates(self, loaded, bus, qapp):
+        from ecc.core.events import Topic
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            bus.publish(Topic.STATUS_MESSAGE, message="hello status")
+            qapp.processEvents()
+            assert window.message_label.text() == "hello status"
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+
+class TestAppBootstrap:
+    def test_build_services(self, bus, database):
+        from ecc.ui.app import build_services
+
+        container, events = build_services(bus)
+        try:
+            assert container.get("database") is not None
+            assert container.get("credentials") is not None
+        finally:
+            container.stop_all()
+
+    def test_parse_args_defaults(self):
+        from ecc.ui.app import parse_args
+
+        args = parse_args([])
+        assert args.log_level == "INFO"
+        assert args.profile is None

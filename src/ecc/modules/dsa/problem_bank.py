@@ -28,6 +28,7 @@ section of the statement.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -40,7 +41,7 @@ from ecc.core.logging_setup import get_logger
 _log = get_logger(__name__)
 
 #: Returned by :func:`seed` when nothing new was written.
-EMPTY_COUNTS: dict[str, int] = {"topics": 0, "problems": 0, "test_cases": 0}
+EMPTY_COUNTS: dict[str, int] = {"topics": 0, "problems": 0, "refreshed": 0, "test_cases": 0}
 
 
 # ======================================================================
@@ -226,16 +227,32 @@ _BY_SLUG: dict[str, ProblemSpec] = {spec.slug: spec for spec in SEED_PROBLEMS}
 # ======================================================================
 
 
+def bank_hash(spec: ProblemSpec) -> str:
+    """A fingerprint of everything :func:`seed` writes for *spec*.
+
+    Stored on the problem row as ``bank_hash``; when the shipped entry changes
+    (a corrected statement, example or test case) the fingerprint changes and
+    the next start-up refreshes the row.
+    """
+    payload = json.dumps(spec.to_dict(), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def seed(session: Any, *, replace: bool = False) -> dict[str, int]:
     """Insert the shipped topics, problems and test cases into an open session.
 
-    Idempotent: a problem or topic whose slug already exists is skipped, so this
-    is safe to call on every start-up.  With ``replace=True`` the stored text of
-    an existing problem is refreshed from the shipped copy, which is how a bank
-    fix reaches users who already have the module.
+    Safe to call on every start-up.  A missing problem is inserted.  An existing
+    problem whose stored ``bank_hash`` differs from the shipped entry's (or every
+    existing problem, with ``replace=True``) is refreshed: its statement,
+    examples and other shipped text are rewritten and its bank-owned test cases
+    replaced.  That is how a bank fix reaches users who seeded an older copy.
 
-    Returns counts of what was actually written, keyed ``topics``, ``problems``
-    and ``test_cases``.
+    A refresh never touches what belongs to the user: status, attempts, solve
+    counts, solutions, test results and any test case they added themselves.
+    Topics are only inserted, unless ``replace=True``.
+
+    Returns counts of what was written, keyed ``topics``, ``problems`` (new),
+    ``refreshed`` (existing problems rewritten) and ``test_cases``.
     """
     from ecc.data.models import DSAProblem, DSATestCase, DSATopic
     from ecc.data.repositories.base import BaseRepository
@@ -269,6 +286,7 @@ def seed(session: Any, *, replace: bool = False) -> dict[str, int]:
     topic_ids = {row.slug: row.id for row in topics.find_all()}
 
     for spec in SEED_PROBLEMS:
+        digest = bank_hash(spec)
         existing = problems.find_one(slug=spec.slug)
         if existing is None:
             problem = DSAProblem(
@@ -286,27 +304,57 @@ def seed(session: Any, *, replace: bool = False) -> dict[str, int]:
                 link=spec.link,
                 platform="local",
                 status="unsolved",
+                bank_hash=digest,
             )
             problems.add(problem)
             counts["problems"] += 1
             _seed_cases(cases_repo, problem, spec, counts)
-        elif replace:
-            existing.title = spec.title
-            existing.topic_id = topic_ids.get(spec.topic)
-            existing.difficulty = spec.difficulty
-            existing.statement = spec.statement
-            existing.constraints = spec.constraints
-            existing.examples = [example.to_dict() for example in spec.examples]
-            existing.hints = list(spec.hints)
-            existing.tags = list(spec.tags)
-            existing.time_limit_ms = spec.time_limit_ms
-            counts["problems"] += 1
+        elif replace or existing.bank_hash != digest:
+            _refresh_problem(session, cases_repo, existing, spec, topic_ids.get(spec.topic), counts)
+            existing.bank_hash = digest
+            counts["refreshed"] += 1
 
     _log.info(
-        "dsa.bank_seeded topics=%d problems=%d test_cases=%d",
-        counts["topics"], counts["problems"], counts["test_cases"],
+        "dsa.bank_seeded topics=%d problems=%d refreshed=%d test_cases=%d",
+        counts["topics"], counts["problems"], counts["refreshed"], counts["test_cases"],
     )
     return counts
+
+
+def _refresh_problem(
+    session: Any,
+    repo: Any,
+    problem: Any,
+    spec: ProblemSpec,
+    topic_id: int | None,
+    counts: dict[str, int],
+) -> None:
+    """Rewrite a stored problem's shipped content from *spec*, keeping user state.
+
+    Only the cases the bank wrote (``from_bank``) are replaced.  Test results
+    refer to cases by name, not by row, so replacing rows orphans nothing.
+    """
+    from sqlalchemy import delete
+
+    from ecc.data.models import DSATestCase
+
+    problem.title = spec.title
+    problem.topic_id = topic_id
+    problem.difficulty = spec.difficulty
+    problem.statement = spec.statement
+    problem.constraints = spec.constraints
+    problem.examples = [example.to_dict() for example in spec.examples]
+    problem.hints = list(spec.hints)
+    problem.tags = list(spec.tags)
+    problem.time_limit_ms = spec.time_limit_ms
+    problem.external_id = spec.external_id
+    problem.link = spec.link
+    session.execute(
+        delete(DSATestCase).where(
+            DSATestCase.problem_id == problem.id, DSATestCase.from_bank.is_(True)
+        )
+    )
+    _seed_cases(repo, problem, spec, counts)
 
 
 def _seed_cases(repo: Any, problem: Any, spec: ProblemSpec, counts: dict[str, int]) -> None:
@@ -323,6 +371,7 @@ def _seed_cases(repo: Any, problem: Any, spec: ProblemSpec, counts: dict[str, in
                 is_sample=not case.hidden,
                 hidden=case.hidden,
                 weight=1.0 if not case.hidden else 2.0,
+                from_bank=True,
             )
         )
         counts["test_cases"] += 1
@@ -567,6 +616,7 @@ def by_topic() -> dict[str, list[ProblemSpec]]:
 __all__ = [
     "C",
     "EMPTY_COUNTS",
+    "bank_hash",
     "E",
     "SEED_PROBLEMS",
     "SEED_TOPICS",

@@ -34,6 +34,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -582,6 +583,11 @@ class DSAProblem(Base, TimestampMixin):
     hints: Mapped[list[str]] = mapped_column(JSON, default=list)
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     time_limit_ms: Mapped[int] = mapped_column(Integer, default=2000)
+    #: Content hash of the shipped bank entry this row was last seeded from.
+    #: When the shipped entry changes, start-up refreshes the row and its
+    #: bank-owned test cases (see ``problem_bank.seed``).  Empty for problems
+    #: that never came from the bank, and for rows seeded before hashing.
+    bank_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     #: Number of *distinct* times this problem was solved - mirrors the
     #: "solves" counter of competitive platforms; repeats do not increment it.
@@ -632,6 +638,9 @@ class DSATestCase(Base, TimestampMixin):
     is_sample: Mapped[bool] = mapped_column(Boolean, default=True)
     weight: Mapped[float] = mapped_column(Float, default=1.0)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    #: True for cases written by the shipped bank.  Only these are replaced
+    #: when the bank changes; cases a user added are never touched.
+    from_bank: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class DSATestResult(Base):

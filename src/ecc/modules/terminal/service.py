@@ -157,17 +157,31 @@ class TerminalService:
 
     # ------------------------------------------------------------- lifecycle
     def start(self) -> None:
-        """Detect shells and warm the history cache."""
+        """Warm the history cache and detect shells in the background.
+
+        Shell detection spawns every installed shell (WSL alone takes ~4 s to
+        boot), so it must not block start-up.  It runs on a daemon thread;
+        anything that needs the list before it finishes simply waits on the
+        detection lock in :func:`available_shells` and reuses the result.
+        """
         if self._started:
             return
         self._started = True
-        shells = self.shells()
         self.history.start()
-        _log.info(
-            "terminal.started shells=%s default=%s",
-            [spec.name for spec in shells],
-            default_shell(getattr(self._terminal_config, "shell", "")).name,
-        )
+        threading.Thread(
+            target=self._detect_shells, name="terminal-shell-detect", daemon=True
+        ).start()
+
+    def _detect_shells(self) -> None:
+        try:
+            shells = self.shells()
+            _log.info(
+                "terminal.shells_detected shells=%s default=%s",
+                [spec.name for spec in shells],
+                default_shell(getattr(self._terminal_config, "shell", "")).name,
+            )
+        except Exception as exc:  # noqa: BLE001 - detection is retried on demand
+            _log.warning("terminal.shell_detect_failed error=%s", exc)
 
     def stop(self) -> None:
         """Terminate every running command so no orphan processes survive."""

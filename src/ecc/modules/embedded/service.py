@@ -159,17 +159,18 @@ class EmbeddedService:
 
     # ------------------------------------------------------------- lifecycle
     def start(self) -> None:
-        """Scan once, then keep re-scanning in the background when idle."""
+        """Start the background re-scan loop; its first pass runs immediately.
+
+        The scan is not done here: enumerating serial ports can block for
+        seconds on Windows (driver and Bluetooth stacks), and start-up must not
+        wait for it.  Results arrive as ``DEVICE_LIST_CHANGED`` events.
+        """
         if self._started:
             return
         self._started = True
         self._stopping = False
-        try:
-            ports = self.scan_ports()
-            _log.info("embedded.started ports=%d", len(ports))
-        except Exception as exc:  # noqa: BLE001 - boot must survive a bad scan
-            _log.warning("embedded.initial_scan_failed error=%s", exc)
         self._start_rescan()
+        _log.info("embedded.started")
 
     def stop(self) -> None:
         """Disconnect everything and stop the background loop."""

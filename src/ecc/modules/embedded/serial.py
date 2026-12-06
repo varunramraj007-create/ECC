@@ -143,6 +143,8 @@ def list_serial_ports(*, include_bluetooth: bool = False) -> list[PortInfo]:
         return []
 
     found: dict[str, PortInfo] = {}
+    #: Every port pyserial reported, *including* ones filtered out below.
+    enumerated: set[str] = set()
     try:
         raw_ports = list(pyserial_list_ports.comports())
     except Exception as exc:  # noqa: BLE001 - an unreadable registry is not fatal
@@ -158,11 +160,15 @@ def list_serial_ports(*, include_bluetooth: bool = False) -> list[PortInfo]:
             serial=str(getattr(entry, "serial_number", "") or ""),
             manufacturer=str(getattr(entry, "manufacturer", "") or ""),
         )
+        enumerated.add(info.port)
         if info.is_bluetooth and not include_bluetooth:
             continue
         found[info.port] = info
 
-    for name in _extra_platform_ports():
+    # Only probe names pyserial did not report at all.  Probing a port it
+    # *did* report - e.g. a Bluetooth link filtered out above - both undoes
+    # the filter and can stall for ~10 s while Windows tries to connect.
+    for name in _extra_platform_ports(skip=enumerated):
         if name in found:
             continue
         found[name] = PortInfo(port=name, description="Probed port")
@@ -170,7 +176,7 @@ def list_serial_ports(*, include_bluetooth: bool = False) -> list[PortInfo]:
     return sorted(found.values(), key=lambda info: _port_sort_key(info.port))
 
 
-def _extra_platform_ports() -> Iterable[str]:
+def _extra_platform_ports(skip: Iterable[str] = ()) -> Iterable[str]:
     """Ports to probe that ``list_ports`` may have missed.
 
     On Windows a driver that registers only a friendly name never appears in the
@@ -180,7 +186,10 @@ def _extra_platform_ports() -> Iterable[str]:
     if platform.system() != "Windows":
         return ()
     found: list[str] = []
+    skipped = set(skip)
     for name in WINDOWS_PROBE_PORTS:
+        if name in skipped:
+            continue
         try:
             if os.path.exists(f"\\\\.\\{name}"):
                 found.append(name)

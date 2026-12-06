@@ -26,7 +26,9 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -188,6 +190,9 @@ _DETECTION_ORDER: tuple[str, ...] = (
 )
 
 _cache: dict[str, Any] = {"shells": None, "at": 0.0}
+#: Serialises detection: a caller that arrives while a probe is running waits
+#: for it and reuses the result instead of spawning a second set of shells.
+_detect_lock = threading.Lock()
 _CACHE_TTL = 60.0
 
 
@@ -240,37 +245,65 @@ def available_shells(*, force: bool = False, timeout: float = PROBE_TIMEOUT) -> 
     Results are cached briefly: probing spawns six processes and the terminal
     toolbar asks for this list every time it is repainted.
     """
-    now = time.monotonic()
-    if not force and _cache["shells"] is not None and now - _cache["at"] < _CACHE_TTL:
-        return list(_cache["shells"])
+    with _detect_lock:
+        now = time.monotonic()
+        if not force and _cache["shells"] is not None and now - _cache["at"] < _CACHE_TTL:
+            return list(_cache["shells"])
+        found = _detect(timeout)
+        _cache["shells"] = found
+        _cache["at"] = time.monotonic()
+    _log.debug("shell.detected count=%d shells=%s", len(found), [s.name for s in found])
+    return list(found)
 
-    found: list[ShellSpec] = []
-    seen: set[str] = set()
+
+def _candidate_binaries() -> list[tuple[str, list[str]]]:
+    """(shell name, binaries to try in order) for every shell present on disk."""
+    result: list[tuple[str, list[str]]] = []
     for name in _DETECTION_ORDER:
-        if name in seen:
-            continue
         binaries: list[str] = []
         for candidate in _CANDIDATES.get(name, (name,)):
             resolved = shutil.which(candidate)
-            if resolved and resolved not in seen:
+            if resolved and resolved not in binaries:
                 binaries.append(resolved)
         for extra in _EXTRA_PATHS.get(name, ()):
-            if Path(extra).is_file() and extra not in seen and extra not in binaries:
+            if Path(extra).is_file() and extra not in binaries:
                 binaries.append(extra)
-        for binary in binaries:
-            spec = _build(name, binary)
-            if _probe(spec, timeout=timeout):
-                seen.add(binary)
-                found.append(spec)
-                break
+        if binaries:
+            result.append((name, binaries))
+    return result
 
+
+def _first_working(name: str, binaries: list[str], timeout: float) -> ShellSpec | None:
+    for binary in binaries:
+        spec = _build(name, binary)
+        if _probe(spec, timeout=timeout):
+            return spec
+    return None
+
+
+def _detect(timeout: float) -> list[ShellSpec]:
+    """Probe every shell concurrently; keep ``_DETECTION_ORDER`` in the result.
+
+    Probes are dominated by process start-up (WSL boots its VM just to answer
+    ``echo``: ~4 s), so running them one after another cost the *sum* of all
+    of them - ~7 s on a typical Windows machine.  In parallel it costs the
+    slowest one.
+    """
+    candidates = _candidate_binaries()
+    if not candidates:
+        return []
+    with ThreadPoolExecutor(max_workers=len(candidates), thread_name_prefix="shell-probe") as pool:
+        futures = [pool.submit(_first_working, name, bins, timeout) for name, bins in candidates]
+        results = [f.result() for f in futures]
+    found: list[ShellSpec] = []
+    seen: set[str] = set()
+    for spec in results:
+        if spec is not None and spec.path_hint not in seen:
+            seen.add(spec.path_hint)
+            found.append(spec)
     # Until ``default_shell`` applies the per-platform rule, the first detected
     # shell is the provisional default so callers always get a flagged entry.
-    found = _mark_default(found, 0)
-    _cache["shells"] = found
-    _cache["at"] = now
-    _log.debug("shell.detected count=%d shells=%s", len(found), [s.name for s in found])
-    return list(found)
+    return _mark_default(found, 0)
 
 
 def _mark_default(shells: list[ShellSpec], index: int) -> list[ShellSpec]:

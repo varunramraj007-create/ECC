@@ -29,13 +29,14 @@ if str(SRC) not in sys.path:
 from ecc.modules import MODULES  # noqa: E402
 
 # Files that must stay Qt-free, per module: service.py plus these helpers.
+# An entry ending in "/" is a package: every .py file inside it is checked.
 HEADLESS = {
     "ai": ["service.py", "providers.py", "context.py", "prompts.py"],
     "dsa": ["service.py", "judge.py", "problem_bank.py"],
     "embedded": ["service.py", "serial.py"],
     "execution": ["engine.py"],
     "git": ["service.py", "client.py"],
-    "ide": ["service.py", "symbols.py", "highlighter.py"],
+    "ide": ["service.py", "documents.py", "fileio.py", "symbols.py", "highlighter.py"],
     "learning": ["service.py"],
     "home": ["service.py"],
     "projects": ["service.py"],
@@ -45,14 +46,20 @@ HEADLESS = {
     "monitor": ["service.py"],
     "settings": ["service.py"],
     "terminal": ["service.py", "shells.py", "history.py", "explainer.py"],
-    "vision": ["service.py", "pipeline.py"],
+    "vision": ["service.py", "pipeline/"],
     "workspace": ["service.py"],
 }
 
 
 def _module_files(module_id: str, names: list[str]) -> list[Path]:
     base = SRC / "ecc" / "modules" / module_id
-    return [base / name for name in names if (base / name).is_file()]
+    files: list[Path] = []
+    for name in names:
+        if name.endswith("/"):
+            files.extend(sorted((base / name).glob("*.py")))
+        elif (base / name).is_file():
+            files.append(base / name)
+    return files
 
 
 def _top_level_imports(path: Path) -> list[str]:
@@ -68,6 +75,20 @@ def _top_level_imports(path: Path) -> list[str]:
 
 
 class TestHeadless:
+    @pytest.mark.parametrize("module_id", sorted(HEADLESS))
+    def test_headless_entries_exist(self, module_id: str):
+        """A renamed or split file must not silently drop out of the Qt check."""
+        base = SRC / "ecc" / "modules" / module_id
+        missing = [
+            name
+            for name in HEADLESS[module_id]
+            if not (base / name.rstrip("/")).exists()
+            or (name.endswith("/") and not any((base / name).glob("*.py")))
+        ]
+        if module_id == "execution":
+            missing = [m for m in missing if m != "service.py"]
+        assert not missing, f"HEADLESS lists missing files for {module_id}: {missing}"
+
     @pytest.mark.parametrize("module_id", sorted(HEADLESS))
     def test_service_file_exists(self, module_id: str):
         base = SRC / "ecc" / "modules" / module_id

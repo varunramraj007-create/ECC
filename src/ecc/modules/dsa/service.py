@@ -71,7 +71,7 @@ class DSAService:
             store = DSAStore(session)
             if store.count():
                 return 0
-            return seed(session)
+            return seed(session)["problems"]
 
     def topics(self) -> list[dict[str, Any]]:
         """All topics with solved/total counts attached."""

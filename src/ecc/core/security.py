@@ -88,7 +88,8 @@ class KeyringStore:
             return []
         try:
             return sorted(c.username for c in backend(self._service) if c.username)
-        except Exception:  # noqa: BLE001 - backend may be unavailable
+        except Exception as exc:  # noqa: BLE001 - backend may be unavailable
+            get_logger(__name__).warning("secret_store.list_failed backend=keyring error=%s", type(exc).__name__)
             return []
 
 
@@ -123,7 +124,12 @@ class DpapiStore:
                 data = base64.b64decode(item)
                 nonce, ct = data[:12], data[12:]
                 out[key] = self._aesgcm_cls(self._key()).decrypt(nonce, ct, None).decode("utf-8")
-            except Exception:  # noqa: BLE001 - skip unreadable entries
+            except Exception as exc:  # noqa: BLE001 - skip unreadable entries
+                # Never log the value; the key name and error type are enough to
+                # explain why a saved credential "disappeared".
+                get_logger(__name__).warning(
+                    "secret_store.entry_unreadable key=%s error=%s", key, type(exc).__name__
+                )
                 continue
         return out
 

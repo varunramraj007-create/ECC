@@ -96,6 +96,10 @@ class Database:
         self._ready = True
         _log.info("schema_created url=%s", self.url)
 
+    def mark_ready(self) -> None:
+        """Record that the schema is in place (set by ``ensure_schema``)."""
+        self._ready = True
+
     def drop_all(self, metadata: Any) -> None:  # pragma: no cover - destructive, tests only
         metadata.drop_all(self._engine)
         self._ready = False
@@ -209,5 +213,23 @@ def create_default_database() -> Database:
     return database
 
 
-#: Process wide database instance.
-db = create_default_database()
+_default_db: Database | None = None
+_default_lock = threading.Lock()
+
+
+def __getattr__(name: str) -> Any:
+    """Create the process-wide ``db`` on first use, not at import time.
+
+    ``from ecc.data.db import db`` used to open (and configure) the database at
+    the real user location as a side effect of *importing* this module - before
+    tests had a chance to point ``ECC_HOME`` elsewhere, and before the app had
+    parsed ``--profile``.  PEP 562 module ``__getattr__`` keeps that import
+    statement working while deferring the work until something needs it.
+    """
+    global _default_db
+    if name == "db":
+        with _default_lock:
+            if _default_db is None:
+                _default_db = create_default_database()
+        return _default_db
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,41 @@ import pytest
 SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+# Safety net: conftest is imported before any test module, so this runs before
+# anything can import ``ecc``.  Without it, code that resolves paths at import
+# time (or a test that forgets the ``ecc_home`` fixture) would read and write
+# the developer's real profile under %LOCALAPPDATA%\ecc.  Per-test fixtures
+# still override this with their own temporary directory.
+_SESSION_HOME = Path(tempfile.mkdtemp(prefix="ecc-test-home-"))
+os.environ["ECC_HOME"] = str(_SESSION_HOME)
+os.environ["ECC_PROFILE"] = "test"
+os.environ.pop("ECC_DATABASE", None)
+
+
+#: Whole files whose tests spawn real processes (git, compilers, interpreters).
+SLOW_FILES = {"test_git_client.py", "test_execution.py"}
+#: Individual slow tests elsewhere (each runs real subprocesses for seconds).
+SLOW_TESTS = {
+    "test_modules.py::TestDSAService::test_solutions_persisted",
+    "test_modules.py::TestDSAService::test_submit_correct_solution",
+    "test_modules.py::TestDSAService::test_submit_wrong_solution",
+    "test_modules.py::TestMonitorService::test_processes",
+}
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Mark process-spawning tests ``slow``.
+
+    ``python -m pytest -m "not slow"`` is the quick inner-loop run; CI and a
+    plain ``python -m pytest`` still run everything.
+    """
+    slow = pytest.mark.slow
+    for item in items:
+        filename = item.path.name
+        short_id = f"{filename}::{item.nodeid.split('::', 1)[-1]}"
+        if filename in SLOW_FILES or short_id in SLOW_TESTS:
+            item.add_marker(slow)
 
 
 def _has_display() -> bool:
@@ -46,16 +82,36 @@ def ecc_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     reset_paths()
 
 
-@pytest.fixture
-def database(ecc_home: Path):
-    """A ready database with the full schema created."""
+@pytest.fixture(scope="session")
+def _schema_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A database file with the full schema, built once per test session.
+
+    Creating 41 tables and 180 indexes costs ~1.2 s; copying the finished file
+    costs a few milliseconds.  Every ``database`` fixture starts from a copy,
+    so tests stay fully isolated from one another.
+    """
     from ecc.data.db import Database
     from ecc.data.migrations import ensure_schema
+
+    path = tmp_path_factory.mktemp("schema") / "template.db"
+    db = Database(path)
+    ensure_schema(db)  # the same create-and-stamp path a first launch takes
+    db.dispose()
+    return path
+
+
+@pytest.fixture
+def database(ecc_home: Path, _schema_template: Path):
+    """A ready database with the full schema created (a fresh copy per test)."""
+    from ecc.data.db import Database
     from ecc.data.models import Base
 
-    db = Database(ecc_home / "test.db")
+    target = ecc_home / "test.db"
+    shutil.copyfile(_schema_template, target)
+    db = Database(target)
+    # The schema is already there; this only marks the handle ready (every
+    # CREATE is skipped by checkfirst) so behaviour matches the old fixture.
     db.create_all(Base.metadata)
-    ensure_schema(db)
     yield db
     db.dispose()
 

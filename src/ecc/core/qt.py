@@ -64,9 +64,9 @@ class _CallEventHandler(QObject):
             try:
                 event.fn()
             except Exception:  # noqa: BLE001 - a bad callback must not kill the loop
-                import traceback
+                from ecc.core.logging_setup import get_logger  # noqa: PLC0415 - avoid import cycles
 
-                traceback.print_exc()
+                get_logger(__name__).exception("qt.posted_callback_failed fn=%r", event.fn)
             return True
         return super().event(event)
 

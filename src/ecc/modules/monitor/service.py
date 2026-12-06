@@ -63,7 +63,7 @@ class MonitorService:
         cpu = _psutil.cpu_percent(interval=None)
         try:
             per_core = _psutil.cpu_percent(interval=None, percpu=True)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - per-core CPU is optional; sampled every tick
             per_core = []
         memory = _psutil.virtual_memory()
         swap = _psutil.swap_memory()
@@ -72,7 +72,7 @@ class MonitorService:
         temperature = self._temperature()
         try:
             process_count = len(_psutil.pids())
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - process count is optional; sampled every tick
             process_count = 0
         rss_mb = 0.0
         if self._process is not None:
@@ -203,7 +203,7 @@ class MonitorService:
         try:
             stats = _psutil.net_if_stats()
             return {name for name, st in stats.items() if st.isup}
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - interface state is optional; sampled every tick
             return set()
 
     # -------------------------------------------------------------- internals
@@ -230,7 +230,7 @@ class MonitorService:
                 read_bps = (counters.read_bytes - self._last_disk.read_bytes) / elapsed
                 write_bps = (counters.write_bytes - self._last_disk.write_bytes) / elapsed
             self._last_disk = counters
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - disk rate is optional; sampled every tick
             pass
         return {
             "percent": (used / total * 100) if total else 0.0,
@@ -258,7 +258,7 @@ class MonitorService:
                         "recv_bps": max((counters.bytes_recv - self._last_net.bytes_recv) / elapsed, 0.0),
                     }
                 self._last_net = counters
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - network rate is optional; sampled every tick
             pass
         self._last_at = now
         return totals, rate
@@ -284,7 +284,8 @@ class MonitorService:
             from ecc.data.db import db as default_db
 
             return default_db
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - run without persistence, but say so
+            _log.warning("%s.database_unavailable error=%s", self.name, exc)
             return None
 
 

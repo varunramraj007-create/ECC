@@ -843,7 +843,7 @@ def _source_text(source: Any) -> str:
     if callable(info):
         try:
             data = dict(info())
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - a label only; fall back to the type name
             return type(source).__name__.lower()
         kind = str(data.get("kind", ""))
         argument = data.get("device") or data.get("path") or data.get("pattern") or ""
@@ -897,7 +897,7 @@ def _jsonable(value: Any) -> Any:
     if hasattr(value, "item") and hasattr(value, "size"):
         try:
             return _jsonable(value.tolist()) if value.size > 1 else value.item()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - serialising for display; fall back to str()
             return str(value)
     return str(value)
 

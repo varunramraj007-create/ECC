@@ -221,3 +221,48 @@ class TestRegistry:
             importlib.import_module(f"ecc.modules.{spec.id}").register(container, container.events)
         container.start_all()  # must not raise
         container.stop_all()  # must not raise
+
+
+# ------------------------------------------------------------ error handling
+_LOG_METHODS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
+
+
+def _handler_is_visible(handler: ast.ExceptHandler) -> bool:
+    """True when a handler logs, re-raises or publishes what it caught."""
+    for node in ast.walk(ast.Module(body=handler.body, type_ignores=[])):
+        if isinstance(node, ast.Raise):
+            return True
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and (node.func.attr in _LOG_METHODS or node.func.attr == "publish")
+        ):
+            return True
+    return False
+
+
+class TestErrorHandling:
+    def test_broad_excepts_are_visible_or_justified(self):
+        """``except Exception`` must log, re-raise, publish - or say why not.
+
+        Three defects in this codebase hid behind silent broad excepts and
+        showed up only as permanently blank panels (docs/performance.md).  A
+        handler that deliberately stays quiet documents itself with
+        ``# noqa: BLE001 - <reason>`` on the ``except`` line.
+        """
+        offenders: list[str] = []
+        for path in sorted((SRC / "ecc").rglob("*.py")):
+            source = path.read_text(encoding="utf-8")
+            lines = source.splitlines()
+            for node in ast.walk(ast.parse(source)):
+                if not (
+                    isinstance(node, ast.ExceptHandler)
+                    and isinstance(node.type, ast.Name)
+                    and node.type.id in {"Exception", "BaseException"}
+                ):
+                    continue
+                line = lines[node.lineno - 1]
+                if _handler_is_visible(node) or "BLE001 - " in line or "no cover - " in line:
+                    continue
+                offenders.append(f"{path.relative_to(SRC)}:{node.lineno}: {line.strip()}")
+        assert not offenders, "silent broad excepts:\n" + "\n".join(offenders)

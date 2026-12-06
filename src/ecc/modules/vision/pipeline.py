@@ -1397,7 +1397,7 @@ class EasyOCRBackend(OCRBackend):
 def _easyocr_module() -> Any:
     try:
         import easyocr  # noqa: PLC0415 - deliberately optional
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - easyocr is optional and may fail on import
         return None
     return easyocr
 
@@ -1677,7 +1677,7 @@ def _source_info(source: Any) -> dict[str, Any]:
     if callable(info):
         try:
             return dict(info())
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - returned to the caller as an error field
             return {"error": str(exc)}
     return {"kind": type(source).__name__}
 

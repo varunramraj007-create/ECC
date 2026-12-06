@@ -248,7 +248,8 @@ class SettingsService:
             from ecc.data.db import db as default_db
 
             return default_db
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - run without persistence, but say so
+            _log.warning("%s.database_unavailable error=%s", self.name, exc)
             return None
 
 

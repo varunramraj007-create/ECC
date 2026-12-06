@@ -182,7 +182,7 @@ def _post_to_widget(widget: QWidget, fn: Any, *args: Any) -> None:
 def _cv2_or_none() -> Any:
     try:
         import cv2
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - cv2 is optional and may fail on import
         return None
     return cv2
 

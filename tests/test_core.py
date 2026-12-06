@@ -423,7 +423,7 @@ class TestLogging:
         "raw,must_not_contain",
         [
             ("git remote add origin https://user:hunter2@github.com/a/b.git", "hunter2"),
-            ("token=sk-abcdefghijklmnopqrstuvwxyz", "sk-abcdefghijklmnop"),
+            ("token=sk-abcdefghijklmnopqrstuvwxyz", "sk-abcdefghijklmnop"),  # secrets-ok
             ("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc", "eyJhbGciOiJIUzI1NiJ9"),
             ("export GITHUB_TOKEN=ghp_16CharsOfNonsense0000", "ghp_16CharsOfNonsense0000"),
         ],

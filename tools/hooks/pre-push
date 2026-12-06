@@ -1,0 +1,14 @@
+#!/bin/sh
+# Stops a push that would send this device's router address or key (or any
+# key-shaped secret) to the remote.  Installed by: python tools/install_hooks.py
+# It fails closed: if Python cannot be found the push is refused, because a
+# check that silently does not run protects nothing.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+for candidate in python python3 py; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+        exec "$candidate" tools/check_secrets.py --pre-push "$@"
+    fi
+done
+echo "pre-push: Python was not found, so the secrets check could not run." >&2
+echo "Install Python, or run: git config --unset core.hooksPath (not advised)." >&2
+exit 1

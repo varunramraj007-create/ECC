@@ -18,6 +18,9 @@ from ecc.core.logging_setup import get_logger
 _log = get_logger(__name__)
 
 FALLBACK_TABLE = "schema_version"
+#: The first alembic revision: the schema as it was before migrations existed.
+#: Databases created by the old ``create_all`` bootstrap are stamped here.
+BASELINE_REVISION = "0001_baseline"
 #: Alembic's own bookkeeping table; its presence means the schema was stamped.
 ALEMBIC_TABLE = "alembic_version"
 
@@ -47,20 +50,34 @@ def ensure_schema(database) -> str:
     # nothing for it to do, so ask first and skip the whole pass.
     if _schema_is_current(database, metadata):
         _log.debug("migrate.schema_current")
+        _mark_ready(database)
         return _recorded_revision(database)
-    # ``create_all`` runs first so a brand new database has tables even when
-    # alembic later only stamps it.
-    database.create_all(metadata)
     try:
-        revision = _alembic_path(database)
-    except Exception as exc:  # noqa: BLE001 - alembic is optional
+        revision = _alembic_path(database, metadata)
+    except _AlembicUnavailable as exc:
         _log.debug("alembic.unavailable error=%s", exc)
+        database.create_all(metadata)
         return _fallback_path(database, metadata)
-    # Alembic has no revision files yet, so it cannot record the bootstrap
-    # schema.  Record the fingerprint here so the *next* boot can take the
-    # fast path in :func:`_schema_is_current`.
+    # Record the fingerprint so the *next* boot can take the fast path in
+    # :func:`_schema_is_current`.
     _record_fingerprint(database, metadata, revision)
+    _mark_ready(database)
     return revision
+
+
+class _AlembicUnavailable(RuntimeError):
+    """Alembic is not installed, or the project ships no revision files."""
+
+
+def _mark_ready(database) -> None:
+    mark = getattr(database, "mark_ready", None)
+    if callable(mark):
+        mark()
+
+
+def _has_revision_files() -> bool:
+    versions = Path(__file__).resolve().parent / "migrations" / "versions"
+    return versions.is_dir() and any(versions.glob("*.py"))
 
 
 def _record_fingerprint(database, metadata, revision: str) -> None:
@@ -141,6 +158,11 @@ def _schema_is_current(database, metadata) -> bool:
             # up and skipping ``create_all`` would leave a real gap.
             conn.execute(text(f"SELECT 1 FROM {ALEMBIC_TABLE} LIMIT 1")).fetchone()
     except SQLAlchemyError:
+        # Not stamped.  With revision files present the database must go
+        # through alembic once to be stamped; without them the bootstrap
+        # schema is the whole story.
+        if _has_revision_files():
+            return False
         return _bootstrap_schema_present(database)
     return True
 
@@ -164,17 +186,33 @@ def _bootstrap_schema_present(database) -> bool:
 # --------------------------------------------------------------------- alembic
 
 
-def _alembic_path(database) -> str:
-    from alembic import command
-    from alembic.config import Config
-    from alembic.runtime.migration import MigrationContext
-    from alembic.script import ScriptDirectory
+def _alembic_path(database, metadata) -> str:
+    """Bring *database* to alembic head.  Order matters here.
+
+    * **Empty database** - ``create_all`` builds the current models (which a
+      test keeps identical to head), then it is stamped at head.  One pass,
+      no replaying of history.
+    * **Bootstrap database** (tables, no stamp; made before migrations
+      existed) - ``create_all`` fills any missing tables, it is stamped at the
+      baseline, then upgraded through every later revision.
+    * **Stamped database** - *only* ``alembic upgrade``.  Running
+      ``create_all`` first would create a new revision's tables itself, and
+      that revision's ``create_table`` would then fail with "table already
+      exists".
+    """
+    try:
+        from alembic import command
+        from alembic.config import Config
+        from alembic.runtime.migration import MigrationContext
+        from alembic.script import ScriptDirectory
+    except ImportError as exc:
+        raise _AlembicUnavailable(f"alembic is not installed: {exc}") from exc
 
     root = Path(__file__).resolve().parents[1]
     ini = root / "data" / "migrations" / "alembic.ini"
     script_location = root / "data" / "migrations"
     if not ini.is_file():
-        raise FileNotFoundError(ini)
+        raise _AlembicUnavailable(f"missing {ini}")
 
     config = Config(str(ini))
     config.set_main_option("script_location", str(script_location))
@@ -182,21 +220,35 @@ def _alembic_path(database) -> str:
     config.attributes["configure_logger"] = False
 
     script = ScriptDirectory.from_config(config)
-    with database.engine.connect() as conn:
-        context = MigrationContext.configure(conn)
-        current = context.get_current_revision()
     head = script.get_current_head()
     if head is None:
-        # No revision files yet: this is the bootstrap schema, which
-        # ``create_all`` just produced.  The fingerprint path records it.
-        raise RuntimeError("alembic has no revisions yet; bootstrap schema in use")
+        raise _AlembicUnavailable("alembic has no revisions yet; bootstrap schema in use")
+    with database.engine.connect() as conn:
+        current = MigrationContext.configure(conn).get_current_revision()
+
     if current is None:
-        _log.info("migrate.stamp_from_scratch head=%s", head)
-        command.stamp(config, "head")
+        if _has_user_tables(database):
+            _log.info("migrate.stamp_bootstrap baseline=%s head=%s", BASELINE_REVISION, head)
+            database.create_all(metadata)
+            command.stamp(config, BASELINE_REVISION)
+            if head != BASELINE_REVISION:
+                command.upgrade(config, "head")
+        else:
+            _log.info("migrate.create_fresh head=%s", head)
+            database.create_all(metadata)
+            command.stamp(config, "head")
     elif current != head:
         _log.info("migrate.upgrade from=%s to=%s", current, head)
-        command.upgrade(config, head)
+        command.upgrade(config, "head")
     return str(head)
+
+
+def _has_user_tables(database) -> bool:
+    """True when the database holds any ECC table (bookkeeping tables aside)."""
+    from sqlalchemy import inspect
+
+    names = set(inspect(database.engine).get_table_names())
+    return bool(names - {FALLBACK_TABLE, ALEMBIC_TABLE})
 
 
 # ------------------------------------------------------------------- fallback

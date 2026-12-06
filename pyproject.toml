@@ -36,7 +36,13 @@ ecc = "ecc.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ecc = ["data/migrations/*.mako", "data/migrations/alembic.ini", "core/data/*.json"]
+ecc = [
+    "data/migrations/*.mako",
+    "data/migrations/alembic.ini",
+    "data/migrations/env.py",
+    "data/migrations/versions/*.py",
+    "core/data/*.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

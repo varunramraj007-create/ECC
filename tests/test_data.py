@@ -201,6 +201,62 @@ class TestSchema:
         assert calls == [], "create_all ran even though the schema was current"
         db.dispose()
 
+    # ---------------------------------------------------------- alembic
+    @staticmethod
+    def _alembic_config(db: Database):
+        from alembic.config import Config
+
+        root = Path(__file__).resolve().parents[1] / "src" / "ecc" / "data" / "migrations"
+        config = Config(str(root / "alembic.ini"))
+        config.set_main_option("script_location", str(root))
+        config.set_main_option("sqlalchemy.url", db.url)
+        config.attributes["configure_logger"] = False
+        return config
+
+    def test_migrations_match_models(self, ecc_home: Path):
+        """Replaying every revision must yield exactly the declared models.
+
+        Fails when a model changes without a migration.  Fix it with
+        ``create_revision(db, "describe the change")`` and review the file.
+        """
+        from alembic import command
+        from alembic.autogenerate import compare_metadata
+        from alembic.runtime.migration import MigrationContext
+
+        db = Database(ecc_home / "replay.db")
+        command.upgrade(self._alembic_config(db), "head")
+        with db.engine.connect() as conn:
+            diffs = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+        db.dispose()
+        assert diffs == [], f"models and migrations disagree: {diffs[:5]}"
+
+    def test_fresh_database_is_stamped_at_head(self, ecc_home: Path):
+        from alembic.script import ScriptDirectory
+
+        db = Database(ecc_home / "fresh.db")
+        revision = ensure_schema(db)
+        head = ScriptDirectory.from_config(self._alembic_config(db)).get_current_head()
+        assert revision == head == current_revision(db)
+        assert "project" in inspect(db.engine).get_table_names()
+        db.dispose()
+
+    def test_bootstrap_database_is_adopted_without_data_loss(self, ecc_home: Path):
+        """A database from before migrations existed is stamped, not rebuilt."""
+        from ecc.data.migrations import BASELINE_REVISION
+        from ecc.data.repositories import ProjectRepository
+
+        db = Database(ecc_home / "legacy.db")
+        db.create_all(Base.metadata)  # the old bootstrap: tables, no stamp
+        with db.session() as s:
+            ProjectRepository(s).create("Legacy", Path("/tmp/legacy"))
+        assert current_revision(db) == ""
+
+        ensure_schema(db)
+        assert current_revision(db) >= BASELINE_REVISION
+        with db.session() as s:
+            assert ProjectRepository(s).count() == 1
+        db.dispose()
+
     def test_fingerprint_is_stable(self):
         from ecc.data.migrations import _fingerprint
 

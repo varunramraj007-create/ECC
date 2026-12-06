@@ -20,8 +20,14 @@ ecc
 # open a specific project folder on start
 ecc --project D:\path\to\project
 
-# run the test suite
+# run the full test suite (~3 min)
 python -m pytest
+
+# quick run while working: skips tests that spawn git/compilers (~1 min)
+python -m pytest -m "not slow"
+
+# lint (CI runs this too)
+python -m ruff check src tests
 ```
 
 Optional extras:
@@ -54,6 +60,20 @@ enforces these boundaries mechanically.
 Module views are built **lazily**, on first selection, and the rest are warmed
 in the background afterwards, so start-up does not pay for fifteen widgets the
 user has not asked for. See [docs/performance.md](docs/performance.md).
+
+## Changing the database schema
+
+The schema is versioned with Alembic (`src/ecc/data/migrations/versions/`).
+After changing a model in `src/ecc/data/models.py`, generate a migration and
+review it before committing (this uses a throwaway database, never yours):
+
+```powershell
+python tools/new_migration.py "describe the change"
+```
+
+`tests/test_data.py::TestSchema::test_migrations_match_models` fails in CI if
+a model changes without a matching migration.  Existing databases are upgraded
+automatically on the next launch.
 
 ## Configuration
 

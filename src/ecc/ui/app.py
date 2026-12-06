@@ -30,14 +30,14 @@ def build_services(events: EventBus | None = None) -> tuple[ServiceContainer, Ev
     """
     from ecc.data.db import Database
     from ecc.data.migrations import ensure_schema
-    from ecc.data.models import Base
 
     events = events or EventBus()
     container = ServiceContainer(events)
 
     database = Database(get_paths().database_file)
     database.configure_journal()
-    database.create_all(Base.metadata)
+    # ensure_schema decides whether to create, stamp or upgrade; calling
+    # create_all here first would defeat its fast path and break upgrades.
     ensure_schema(database)
     container.register(database, "database", replace=True)
     container.register(CredentialService(), "credentials", replace=True)

@@ -19,12 +19,15 @@ wins.
 file, skips anything above :data:`MAX_SEARCH_FILE_BYTES`, refuses binary files and
 stops at *max_results*.  A slow regex or a 2 GB log therefore degrades into
 "few results", never into a frozen UI.
+
+Data classes live in :mod:`.documents`; constants and text-file I/O helpers
+live in :mod:`.fileio`.  Both are re-exported here, so existing imports from
+``ecc.modules.ide.service`` keep working.
 """
 
 from __future__ import annotations
 
 import fnmatch
-import hashlib
 import os
 import re
 import shutil
@@ -33,8 +36,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
-from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -44,528 +45,41 @@ from ecc.core.logging_setup import get_logger
 from ecc.data.models import CodeSymbol
 from ecc.data.repositories import FileRepository, SymbolRepository
 from ecc.data.repositories.activity import SettingsRepository
-from ecc.data.repositories.projects import IGNORED_DIRS, detect_language
+from ecc.data.repositories.projects import detect_language
 from ecc.modules.ide import symbols as symbol_extractor
 
+from .documents import (
+    Diagnostic,
+    EditorDocument,
+    EditorSession,
+    ExternalChange,
+    FilePreview,
+    FormatResult,
+    ReplaceResult,
+    ReplaceSummary,
+    SearchHit,
+    Severity,
+)
+from .fileio import (
+    BINARY_SNIFF_BYTES,
+    CANDIDATE_ENCODINGS,
+    MAX_LINE_CHARS,
+    MAX_SEARCH_FILE_BYTES,
+    PREVIEW_CONTEXT,
+    SESSION_KEY,
+    SESSION_VERSION,
+    SKIP_DIRS,
+    _checksum_bytes,
+    detect_encoding,
+    file_checksum,
+    is_binary_file,
+    line_ending_for,
+    normalise_endings,
+    read_text_file,
+    write_text_file,
+)
+
 _log = get_logger(__name__)
-
-#: Files above this size are skipped by search/replace and previewed only.
-MAX_SEARCH_FILE_BYTES = 5 * 1024 * 1024
-#: Bytes sniffed when deciding whether a file is binary.
-BINARY_SNIFF_BYTES = 8192
-#: Longest line kept in a search hit / preview line.
-MAX_LINE_CHARS = 4000
-#: Preview window shown around a match.
-PREVIEW_CONTEXT = 60
-#: Per-buffer undo depth.
-MAX_UNDO = 100
-#: Settings key the open tabs are persisted under.
-SESSION_KEY = "ide.session"
-SESSION_VERSION = 1
-
-#: Directories never walked by search or replace.
-SKIP_DIRS = frozenset(IGNORED_DIRS | {".eclipse", "cmake-build-debug", "coverage", "__snapshots__"})
-
-CANDIDATE_ENCODINGS = ("utf-8", "utf-8-sig", "utf-16", "cp1252", "latin-1")
-
-
-# ====================================================================== types
-
-
-class Severity(str, Enum):
-    """Diagnostic severity - the same words the shell uses for log levels."""
-
-    ERROR = "error"
-    WARNING = "warning"
-    INFO = "info"
-
-    def __str__(self) -> str:  # pragma: no cover - trivial
-        return self.value
-
-
-@dataclass
-class Diagnostic:
-    """One problem found in a buffer."""
-
-    severity: Severity | str = Severity.ERROR
-    line: int = 1
-    column: int = 0
-    message: str = ""
-    source: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "severity": Severity(self.severity).value if self.severity else Severity.ERROR.value,
-            "line": int(self.line),
-            "column": int(self.column),
-            "message": self.message,
-            "source": self.source,
-        }
-
-
-@dataclass
-class SearchHit:
-    """One match.  ``text`` is the trimmed line, ``preview`` a window on it."""
-
-    path: str
-    line: int
-    column: int
-    text: str
-    preview: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "path": self.path,
-            "line": self.line,
-            "column": self.column,
-            "text": self.text,
-            "preview": self.preview,
-        }
-
-
-@dataclass
-class ReplaceResult:
-    """Outcome of replacing inside a single file."""
-
-    path: str
-    replacements: int = 0
-    changed: bool = False
-    saved: bool = False
-    text: str = ""
-    error: str = ""
-
-    @property
-    def ok(self) -> bool:
-        return not self.error
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "path": self.path,
-            "replacements": self.replacements,
-            "changed": self.changed,
-            "saved": self.saved,
-            "error": self.error,
-        }
-
-
-@dataclass
-class ReplaceSummary:
-    """Outcome of a project-wide replace."""
-
-    files: list[ReplaceResult] = field(default_factory=list)
-    scanned: int = 0
-    skipped: int = 0
-    truncated: bool = False
-    dry_run: bool = False
-
-    @property
-    def replacements(self) -> int:
-        return sum(item.replacements for item in self.files)
-
-    @property
-    def changed_paths(self) -> list[str]:
-        return [item.path for item in self.files if item.changed]
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "files": [item.to_dict() for item in self.files],
-            "scanned": self.scanned,
-            "skipped": self.skipped,
-            "replacements": self.replacements,
-            "truncated": self.truncated,
-            "dry_run": self.dry_run,
-        }
-
-
-@dataclass
-class ExternalChange:
-    """A file changed on disk while its buffer was open."""
-
-    path: str
-    kind: str = "modified"  # modified | deleted | recreated
-    detected_at: float = field(default_factory=time.time)
-    disk_checksum: str = ""
-    buffer_checksum: str = ""
-    dirty: bool = False
-    resolved: bool = False
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "path": self.path,
-            "kind": self.kind,
-            "detected_at": self.detected_at,
-            "disk_checksum": self.disk_checksum,
-            "buffer_checksum": self.buffer_checksum,
-            "dirty": self.dirty,
-            "resolved": self.resolved,
-        }
-
-
-@dataclass
-class FilePreview:
-    """A bounded look at a file that is too big to open."""
-
-    path: str
-    text: str = ""
-    total_lines: int = 0
-    shown_lines: int = 0
-    size_bytes: int = 0
-    binary: bool = False
-    truncated: bool = False
-    encoding: str = "utf-8"
-    reason: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "path": self.path,
-            "total_lines": self.total_lines,
-            "shown_lines": self.shown_lines,
-            "size_bytes": self.size_bytes,
-            "binary": self.binary,
-            "truncated": self.truncated,
-            "encoding": self.encoding,
-            "reason": self.reason,
-        }
-
-
-@dataclass
-class FormatResult:
-    """Result of :meth:`IDEService.format_code`.
-
-    Iterating the result yields the documented 3-tuple
-    ``(new_text, tool_name, changed)``; ``reason`` explains a refusal.
-    """
-
-    text: str
-    tool: str = "none"
-    changed: bool = False
-    reason: str = ""
-
-    def __iter__(self) -> Iterator[Any]:
-        return iter((self.text, self.tool, self.changed))
-
-    def __len__(self) -> int:
-        return 3
-
-    def __getitem__(self, index: int) -> Any:
-        return (self.text, self.tool, self.changed)[index]
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"tool": self.tool, "changed": self.changed, "reason": self.reason}
-
-
-# ============================================================== editor session
-
-
-@dataclass
-class EditorDocument:
-    """One open buffer.
-
-    ``undo_available`` is backed by a bounded snapshot stack: the headless
-    editor has no Qt undo group, so a simple text stack keeps Ctrl+Z working for
-    the few operations that go through the service (replace, format, reload).
-    """
-
-    path: Path
-    text: str = ""
-    language: str = "text"
-    encoding: str = "utf-8"
-    dirty: bool = False
-    read_only: bool = False
-    exists: bool = True
-    cursor_line: int = 1
-    cursor_column: int = 1
-    scroll_y: int = 0
-    opened_at: float = field(default_factory=time.time)
-    modified_at: float = field(default_factory=time.time)
-    line_endings: str = "\n"
-    conflicts: list[ExternalChange] = field(default_factory=list)
-    _undo: list[str] = field(default_factory=list, repr=False)
-    _redo: list[str] = field(default_factory=list, repr=False)
-
-    # -- identity
-    @property
-    def key(self) -> str:
-        return str(self.path)
-
-    @property
-    def name(self) -> str:
-        return self.path.name
-
-    @property
-    def suffix(self) -> str:
-        return self.path.suffix.lower()
-
-    @property
-    def line_count(self) -> int:
-        return self.text.count("\n") + (1 if self.text and not self.text.endswith("\n") else 0)
-
-    @property
-    def size_bytes(self) -> int:
-        return len(self.text.encode(self.encoding, errors="replace"))
-
-    # -- undo
-    @property
-    def undo_available(self) -> bool:
-        return bool(self._undo)
-
-    @property
-    def redo_available(self) -> bool:
-        return bool(self._redo)
-
-    def push_undo(self) -> None:
-        """Snapshot the current text before a destructive change."""
-        self._undo.append(self.text)
-        if len(self._undo) > MAX_UNDO:
-            del self._undo[:-MAX_UNDO]
-        self._redo.clear()
-
-    def undo(self) -> str | None:
-        if not self._undo:
-            return None
-        self._redo.append(self.text)
-        self.text = self._undo.pop()
-        self.dirty = True
-        self.touch()
-        return self.text
-
-    def redo(self) -> str | None:
-        if not self._redo:
-            return None
-        self._undo.append(self.text)
-        self.text = self._redo.pop()
-        self.dirty = True
-        self.touch()
-        return self.text
-
-    # -- state
-    def touch(self) -> None:
-        self.modified_at = time.time()
-
-    def set_cursor(self, line: int, column: int) -> None:
-        self.cursor_line = max(int(line), 1)
-        self.cursor_column = max(int(column), 1)
-
-    def add_conflict(self, change: ExternalChange) -> None:
-        self.conflicts.append(change)
-
-    @property
-    def has_conflict(self) -> bool:
-        return any(not item.resolved for item in self.conflicts)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "path": self.key,
-            "name": self.name,
-            "language": self.language,
-            "encoding": self.encoding,
-            "dirty": self.dirty,
-            "read_only": self.read_only,
-            "exists": self.exists,
-            "cursor_line": self.cursor_line,
-            "cursor_column": self.cursor_column,
-            "scroll_y": self.scroll_y,
-            "line_count": self.line_count,
-            "conflict": self.has_conflict,
-        }
-
-
-class EditorSession:
-    """The set of open buffers, keyed by absolute path.
-
-    Deliberately synchronous and single-threaded: the GUI owns it.  Background
-    work must go through :class:`IDEService`, which takes the session lock.
-    """
-
-    def __init__(self) -> None:
-        self._documents: dict[str, EditorDocument] = {}
-        self._active: str = ""
-
-    # -- collection protocol
-    def __len__(self) -> int:
-        return len(self._documents)
-
-    def __contains__(self, path: object) -> bool:
-        return isinstance(path, (str, Path)) and self._key(path) in self._documents
-
-    def __iter__(self) -> Iterator[EditorDocument]:
-        return iter(self._documents.values())
-
-    def keys(self) -> list[str]:
-        return list(self._documents)
-
-    # -- access
-    @staticmethod
-    def _key(path: str | Path) -> str:
-        return str(Path(path))
-
-    def get(self, path: str | Path) -> EditorDocument | None:
-        return self._documents.get(self._key(path))
-
-    def require(self, path: str | Path) -> EditorDocument:
-        document = self.get(path)
-        if document is None:
-            raise StorageError(f"No open document for {self._key(path)}", path=self._key(path))
-        return document
-
-    def open_document(self, document: EditorDocument) -> EditorDocument:
-        existing = self._documents.get(document.key)
-        if existing is not None:
-            return existing
-        self._documents[document.key] = document
-        self._active = document.key
-        return document
-
-    def close_document(self, path: str | Path) -> EditorDocument | None:
-        key = self._key(path)
-        document = self._documents.pop(key, None)
-        if self._active == key:
-            self._active = next(iter(self._documents), "")
-        return document
-
-    def set_active(self, path: str | Path) -> None:
-        key = self._key(path)
-        if key in self._documents:
-            self._active = key
-
-    @property
-    def active(self) -> EditorDocument | None:
-        return self._documents.get(self._active)
-
-    @property
-    def active_path(self) -> str:
-        return self._active
-
-    @property
-    def documents(self) -> list[EditorDocument]:
-        return list(self._documents.values())
-
-    def paths(self) -> list[str]:
-        return list(self._documents)
-
-    def close_all(self) -> list[EditorDocument]:
-        items = list(self._documents.values())
-        self._documents.clear()
-        self._active = ""
-        return items
-
-    def to_state(self) -> list[dict[str, Any]]:
-        return [
-            {
-                "path": doc.key,
-                "language": doc.language,
-                "cursor_line": doc.cursor_line,
-                "cursor_column": doc.cursor_column,
-                "scroll_y": doc.scroll_y,
-                "dirty": doc.dirty,
-            }
-            for doc in self._documents.values()
-        ]
-
-
-# ==================================================================== helpers
-
-
-def _checksum_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def file_checksum(path: str | Path, limit: int = 4 * 1024 * 1024) -> str:
-    """SHA-256 of the first *limit* bytes; matches ``projects.checksum``."""
-    digest = hashlib.sha256()
-    try:
-        with Path(path).open("rb") as handle:
-            digest.update(handle.read(limit))
-    except OSError:
-        return ""
-    return digest.hexdigest()
-
-
-def is_binary_file(path: str | Path) -> bool:
-    """Heuristic binary sniff: a NUL byte in the first 8 KB.
-
-    Checking only the head keeps this O(1) - a 4 GB video is rejected without
-    being read.
-    """
-    try:
-        with Path(path).open("rb") as handle:
-            return b"\x00" in handle.read(BINARY_SNIFF_BYTES)
-    except OSError:
-        return False
-
-
-def detect_encoding(path: str | Path) -> str:
-    """Best guess at a file's text encoding, honouring a BOM first."""
-    try:
-        with Path(path).open("rb") as handle:
-            head = handle.read(BINARY_SNIFF_BYTES)
-    except OSError:
-        return "utf-8"
-    if head.startswith(b"\xef\xbb\xbf"):
-        return "utf-8-sig"
-    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return "utf-16"
-    for candidate in CANDIDATE_ENCODINGS:
-        try:
-            head.decode(candidate)
-        except (UnicodeDecodeError, LookupError):
-            continue
-        return candidate
-    return "latin-1"
-
-
-def read_text_file(path: str | Path, *, limit: int | None = None) -> tuple[str, str, str]:
-    """Return ``(text, encoding, warning)`` for *path*.
-
-    ``limit`` caps the number of characters read, which is how
-    :meth:`IDEService.preview_path` avoids loading a huge log.
-    """
-    target = Path(path)
-    encoding = detect_encoding(target)
-    warning = ""
-    try:
-        with target.open("r", encoding=encoding, errors="replace", newline="") as handle:
-            text = handle.read() if limit is None else handle.read(limit)
-    except OSError as exc:
-        return "", encoding, f"cannot read file: {exc}"
-    if "\x00" in text[:BINARY_SNIFF_BYTES]:
-        return "", encoding, "file looks binary (NUL byte found)"
-    if "�" in text[:4096]:
-        warning = f"some characters could not be decoded as {encoding}"
-    return text, encoding, warning
-
-
-def write_text_file(path: str | Path, text: str, *, encoding: str = "utf-8") -> None:
-    """Atomically write *text*.
-
-    ``newline=""`` disables Python's translation so the caller stays in control
-    of the line endings - rewriting a CRLF file as LF would show up as a diff
-    on every line.
-    """
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    handle, temp_name = tempfile.mkstemp(
-        prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent)
-    )
-    try:
-        with os.fdopen(handle, "w", encoding=encoding, newline="") as stream:
-            stream.write(text)
-        os.replace(temp_name, target)
-    except OSError:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
-
-
-def normalise_endings(text: str) -> str:
-    """CRLF -> LF.  Qt gives us ``\\n``; the line ending is restored on save."""
-    return text.replace("\r\n", "\n").replace("\r", "\n")
-
-
-def line_ending_for(text: str, *, fallback: str = "\n") -> str:
-    return "\r\n" if "\r\n" in text else fallback
-
-
-# ==================================================================== service
 
 
 class IDEService:
@@ -2103,9 +1617,6 @@ class IDEService:
             Topic.FILE_CHANGED_ON_DISK,
             **{**change.to_dict(), "source": self.name, "conflict": change.dirty},
         )
-
-
-# ================================================================== helpers
 
 
 def _link_symbol_parents(symbols: list[CodeSymbol]) -> int:

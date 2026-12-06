@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ecc.core.errors import StorageError
 from ecc.core.events import EventBus, Topic
 from ecc.core.logging_setup import get_logger
 from ecc.data.repositories import (
@@ -109,6 +110,48 @@ class WorkspaceService:
         self.events.publish(Topic.PROJECT_OPENED, **payload)
         self.events.publish(Topic.PROJECT_CHANGED, project_id=project.id)
         return project
+
+    def open_folder(self, path: str | Path) -> tuple[Any, bool]:
+        """Open any folder on disk as the active project, like "File > Open Folder".
+
+        The folder is used in place - nothing is copied or moved.  A folder ECC
+        has seen before reopens its existing project (keeping its history);
+        a new one is registered under the folder's name.  Returns
+        ``(project, created)``.
+        """
+        root = Path(path).expanduser().resolve()
+        if not root.is_dir():
+            raise StorageError(f"Not a folder: {root}", path=str(root))
+        db = self._db()
+        if db is None:
+            raise StorageError("Database is not available")
+        with db.session() as session:
+            repo = ProjectRepository(session)
+            existing = repo.by_path(root)
+            created = existing is None
+            project_id = (existing or repo.create(root.name or str(root), root)).id
+        project = self.open_project(project_id)
+        self.sync_project_files()
+        _log.info("workspace.folder_opened root=%s created=%s", root, created)
+        return project, created
+
+    def recent_folders(self, limit: int = 10) -> list[dict[str, Any]]:
+        """Folders opened before, newest first, excluding the current one.
+
+        Folders that no longer exist are left out rather than offered as a
+        link that can only fail.
+        """
+        db = self._db()
+        if db is None:
+            return []
+        with db.session() as session:
+            rows = ProjectRepository(session).recent(limit * 3)
+            found = [
+                {"id": p.id, "name": p.name, "path": p.root_path}
+                for p in rows
+                if Path(p.root_path).is_dir()
+            ]
+        return found[:limit]
 
     def create_project(
         self, name: str, root: str | Path, *, description: str = "", language: str = "", kind: str = "project"

@@ -661,3 +661,82 @@ class TestSettingsService:
             assert seen == ["openai_api_key"], "delete_credential did not announce"
         finally:
             sub.unsubscribe()
+
+
+# -------------------------------------------------------------- open folder
+class TestOpenFolder:
+    """File > Open Folder: any folder on disk becomes the working project."""
+
+    def test_new_folder_is_used_in_place(self, services, tmp_path: Path):
+        workspace = services["workspace"]
+        folder = tmp_path / "blinky"
+        folder.mkdir()
+        (folder / "main.py").write_text("print('hi')\n", encoding="utf-8")
+
+        project, created = workspace.open_folder(folder)
+
+        assert created is True
+        assert project.name == "blinky"
+        assert workspace.project_root == folder.resolve()
+        assert [Path(f.path).name for f in workspace.project_files()] == ["main.py"]
+        assert (folder / "main.py").read_text(encoding="utf-8") == "print('hi')\n"
+
+    def test_reopening_keeps_the_same_project(self, services, tmp_path: Path):
+        workspace = services["workspace"]
+        folder = tmp_path / "robot"
+        folder.mkdir()
+        first, created_first = workspace.open_folder(folder)
+        other = tmp_path / "other"
+        other.mkdir()
+        workspace.open_folder(other)
+        again, created_again = workspace.open_folder(folder)
+
+        assert (created_first, created_again) == (True, False)
+        assert again.id == first.id
+
+    def test_not_a_folder_is_refused(self, services, tmp_path: Path):
+        from ecc.core.errors import StorageError
+
+        with pytest.raises(StorageError):
+            services["workspace"].open_folder(tmp_path / "missing")
+        (tmp_path / "file.txt").write_text("x", encoding="utf-8")
+        with pytest.raises(StorageError):
+            services["workspace"].open_folder(tmp_path / "file.txt")
+        assert services["workspace"].project is None
+
+    def test_recent_folders(self, services, tmp_path: Path):
+        import shutil
+        import time
+
+        workspace = services["workspace"]
+        names = ["one", "two", "three"]
+        for name in names:
+            (tmp_path / name).mkdir()
+            workspace.open_folder(tmp_path / name)
+            time.sleep(0.01)  # distinct updated_at
+        shutil.rmtree(tmp_path / "two")
+
+        recent = workspace.recent_folders()
+
+        # The open folder ("three") and the deleted one ("two") are not offered.
+        assert [r["name"] for r in recent] == ["one"]
+        assert recent[0]["path"] == str((tmp_path / "one").resolve())
+
+    def test_git_follows_the_open_folder(self, services, git_repo: Path, tmp_path: Path):
+        workspace, git = services["workspace"], services["git"]
+        git.start()
+        try:
+            workspace.open_folder(git_repo)
+            assert git.active_path == git_repo.resolve()
+
+            plain = tmp_path / "plain"
+            plain.mkdir()
+            workspace.open_folder(plain)
+            assert git.active is None, "git still shows the previous folder's repository"
+
+            workspace.open_folder(git_repo)
+            assert git.active_path == git_repo.resolve()
+            workspace.close_project()
+            assert git.active is None
+        finally:
+            git.stop()

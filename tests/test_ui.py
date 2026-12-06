@@ -237,6 +237,38 @@ class TestMainWindow:
             window.dispose()
             window.deleteLater()
 
+    def test_file_menu_opens_and_closes_folders(self, loaded, bus, qapp, tmp_path):
+        """File > Open Folder / Open Recent / Close Folder drive the workspace."""
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            file_menu = next(
+                a.menu() for a in window.menuBar().actions() if a.text().replace("&", "") == "File"
+            )
+            titles = [a.text().replace("&", "") for a in file_menu.actions()]
+            assert {"Open Folder…", "Open Recent", "Close Folder"} <= set(titles)
+
+            first, second = tmp_path / "first", tmp_path / "second"
+            first.mkdir()
+            second.mkdir()
+            workspace = loaded.get("workspace")
+            window._enter_folder(str(first))
+            assert workspace.project_root == first.resolve()
+            window._enter_folder(str(second))
+
+            window._fill_recent_menu()
+            recent = [a.text() for a in window.recent_menu.actions()]
+            assert recent == ["first"]
+            window.recent_menu.actions()[0].trigger()
+            assert workspace.project_root == first.resolve()
+
+            window._close_folder()
+            assert workspace.project is None
+        finally:
+            window.dispose()
+            window.deleteLater()
+
     def test_view_build_failure_is_isolated(self, loaded, bus, qapp):
         """One broken view must not take the window down with it."""
         from ecc.ui.window import MainWindow

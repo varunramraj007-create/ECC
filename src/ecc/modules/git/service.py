@@ -74,6 +74,7 @@ class GitService:
         self._lock = threading.RLock()
         self._status_cache: dict[str, dict[str, Any]] = {}
         self._busy: set[str] = set()
+        self._subs: list[Any] = []
 
     # ------------------------------------------------------------- lifecycle
     def start(self) -> None:
@@ -84,11 +85,40 @@ class GitService:
                 self.open(root)
             except GitError as exc:
                 _log.debug("git.autodetect_failed error=%s", exc)
+        # Follow the workspace: opening another folder switches the repository.
+        if not self._subs:
+            self._subs = [
+                self.events.subscribe(Topic.PROJECT_OPENED, self._on_project_opened),
+                self.events.subscribe(Topic.PROJECT_CLOSED, self._on_project_closed),
+            ]
 
     def stop(self) -> None:
+        for sub in self._subs:
+            self.events.unsubscribe(sub.id)
+        self._subs = []
         with self._lock:
             self._active = None
             self._status_cache.clear()
+
+    def _on_project_opened(self, event: Any) -> None:
+        root = event.get("root") if hasattr(event, "get") else None
+        if not root:
+            return
+        try:
+            self.open(root)
+        except GitError as exc:
+            # The folder is not a git repository: show no repository rather
+            # than the previous project's.
+            _log.debug("git.folder_not_a_repository root=%s error=%s", root, exc)
+            self._on_project_closed(event)
+
+    def _on_project_closed(self, _event: Any = None) -> None:
+        with self._lock:
+            had_repository = self._active is not None
+            self._active = None
+            self._status_cache.clear()
+        if had_repository:
+            self.events.publish(Topic.GIT_STATUS_CHANGED, path="")
 
     # --------------------------------------------------------------- opening
     @property

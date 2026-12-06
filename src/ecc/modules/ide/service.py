@@ -1987,9 +1987,10 @@ class IDEService:
                         if entry.name in SKIP_DIRS or entry.name.startswith("."):
                             continue
                         stack.append(entry)
-                    elif entry.is_file():
-                        if include_glob is None or _glob_match(entry, include_glob):
-                            yield entry
+                    elif entry.is_file() and (
+                        include_glob is None or _glob_match(entry, include_glob)
+                    ):
+                        yield entry
 
     def _search_file(
         self, path: Path, pattern: re.Pattern[str], limit: int

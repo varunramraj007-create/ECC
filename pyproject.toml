@@ -42,6 +42,7 @@ ecc = [
     "data/migrations/env.py",
     "data/migrations/versions/*.py",
     "core/data/*.json",
+    "modules/dsa/data/*.json",
 ]
 
 [tool.pytest.ini_options]

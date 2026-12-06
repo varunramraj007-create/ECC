@@ -1,0 +1,5475 @@
+{
+  "_comment": "Shipped DSA problem bank. Loaded by ecc.modules.dsa.problem_bank. Statements already include their Input/Output sections. Every expected output must be correct for the stated input format.",
+  "topics": [
+    {
+      "name": "Arrays",
+      "slug": "arrays",
+      "category": "Data Structures",
+      "color": "#4c8dff",
+      "description": "Sequences, indexing, prefix sums and in-place rearrangements.",
+      "difficulty_weight": 2,
+      "icon": "▤"
+    },
+    {
+      "name": "Strings",
+      "slug": "strings",
+      "category": "Data Structures",
+      "color": "#56b6c2",
+      "description": "Character-level manipulation, comparison and compression.",
+      "difficulty_weight": 2,
+      "icon": "abc"
+    },
+    {
+      "name": "Linked List",
+      "slug": "linked-list",
+      "category": "Data Structures",
+      "color": "#c678dd",
+      "description": "Pointer chasing: reversal, merging and cycle detection.",
+      "difficulty_weight": 2,
+      "icon": "⇄"
+    },
+    {
+      "name": "Stack",
+      "slug": "stack",
+      "category": "Data Structures",
+      "color": "#e06c75",
+      "description": "Last-in-first-out structures: parentheses, monotonic stacks, min/max.",
+      "difficulty_weight": 2,
+      "icon": "▮"
+    },
+    {
+      "name": "Queue",
+      "slug": "queue",
+      "category": "Data Structures",
+      "color": "#61afef",
+      "description": "First-in-first-out structures, scheduling and monotonic deques.",
+      "difficulty_weight": 3,
+      "icon": "▯"
+    },
+    {
+      "name": "Heap",
+      "slug": "heap",
+      "category": "Data Structures",
+      "color": "#98c379",
+      "description": "Priority queues: k-th largest elements and top-k merges.",
+      "difficulty_weight": 3,
+      "icon": "◤"
+    },
+    {
+      "name": "Trie",
+      "slug": "trie",
+      "category": "Data Structures",
+      "color": "#d19a66",
+      "description": "Prefix trees for word storage, autocomplete and word search.",
+      "difficulty_weight": 3,
+      "icon": "⌥"
+    },
+    {
+      "name": "Trees",
+      "slug": "tree",
+      "category": "Data Structures",
+      "color": "#7ec97e",
+      "description": "Binary trees: traversal, depth, diameter, LCA and path sums.",
+      "difficulty_weight": 3,
+      "icon": "⑂"
+    },
+    {
+      "name": "Graphs",
+      "slug": "graph",
+      "category": "Data Structures",
+      "color": "#c0c5ce",
+      "description": "Traversals, connectivity, shortest paths and grid floods.",
+      "difficulty_weight": 3,
+      "icon": "⬡"
+    },
+    {
+      "name": "Dynamic Programming",
+      "slug": "dynamic-programming",
+      "category": "Algorithms",
+      "color": "#e5c07b",
+      "description": "Optimal substructure: knapsack, LIS, edit distance and subsets.",
+      "difficulty_weight": 4,
+      "icon": "∑"
+    },
+    {
+      "name": "Greedy",
+      "slug": "greedy",
+      "category": "Algorithms",
+      "color": "#f0a45d",
+      "description": "Make the locally best choice and prove it is safe.",
+      "difficulty_weight": 3,
+      "icon": "⇥"
+    },
+    {
+      "name": "Binary Search",
+      "slug": "binary-search",
+      "category": "Algorithms",
+      "color": "#6fb3d2",
+      "description": "Halving the search space on a monotone predicate.",
+      "difficulty_weight": 3,
+      "icon": "◑"
+    },
+    {
+      "name": "Two Pointers",
+      "slug": "two-pointers",
+      "category": "Algorithms",
+      "color": "#8fd6a0",
+      "description": "Two indices walking a sequence under a shared constraint.",
+      "difficulty_weight": 2,
+      "icon": "◀▶"
+    },
+    {
+      "name": "Sliding Window",
+      "slug": "sliding-window",
+      "category": "Algorithms",
+      "color": "#7fd1c4",
+      "description": "A moving range that grows and shrinks to keep an invariant.",
+      "difficulty_weight": 3,
+      "icon": "▬"
+    },
+    {
+      "name": "Backtracking",
+      "slug": "backtracking",
+      "category": "Algorithms",
+      "color": "#c58af9",
+      "description": "Enumerate combinations and permutations by undoing choices.",
+      "difficulty_weight": 4,
+      "icon": "⌸"
+    },
+    {
+      "name": "Math & Number Theory",
+      "slug": "math",
+      "category": "Fundamentals",
+      "color": "#a3be8c",
+      "description": "Arithmetic, digit manipulation, primes and recurrences.",
+      "difficulty_weight": 2,
+      "icon": "∑"
+    },
+    {
+      "name": "Bit Manipulation",
+      "slug": "bit-manipulation",
+      "category": "Fundamentals",
+      "color": "#fab387",
+      "description": "Treat the integer as bits: masks, shifts and XOR identities.",
+      "difficulty_weight": 2,
+      "icon": "01"
+    },
+    {
+      "name": "Design",
+      "slug": "design",
+      "category": "Fundamentals",
+      "color": "#bfc7d5",
+      "description": "Data structures you build from scratch to a stated contract.",
+      "difficulty_weight": 4,
+      "icon": "⚙"
+    }
+  ],
+  "problems": [
+    {
+      "title": "Two Sum",
+      "slug": "two-sum",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "Given an array of integers `nums` and an integer `target`, return the indices of the two numbers that add up to `target`. You may assume that every input has exactly one answer, and you may not use the same element twice. If several pairs are valid, return the lexicographically smallest pair (smallest first index, then smallest second).\n\nInput:\nThe first line is the target integer. The second line is `n`, the number of values. The third line is `n` space separated integers.\n\nOutput:\nTwo indices separated by a single space.",
+      "constraints": "2 <= n <= 10^4. -10^9 <= nums[i] <= 10^9. Exactly one answer exists.",
+      "examples": [
+        {
+          "input": "9\n2\n2 7 11 15\n",
+          "output": "0 1",
+          "explanation": "2 + 7 == 9."
+        },
+        {
+          "input": "6\n2\n3 3\n",
+          "output": "0 1",
+          "explanation": "The only pair is indices 0 and 1."
+        },
+        {
+          "input": "18\n3\n2 7 11\n",
+          "output": "1 2",
+          "explanation": "7 + 11 == 18."
+        },
+        {
+          "input": "0\n3\n-3 4 3\n",
+          "output": "0 2",
+          "explanation": "-3 + 3 == 0."
+        }
+      ],
+      "hints": [
+        "Scan once and keep a map from value to the index it was last seen at.",
+        "For each value look for its complement `target - value` in the map before inserting it.",
+        "Return the two indices in ascending order."
+      ],
+      "tags": [
+        "hash-map",
+        "one-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-1",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "duplicate values",
+          "input": "6\n3\n3 3 3\n",
+          "output": "0 1",
+          "hidden": true
+        },
+        {
+          "name": "negatives",
+          "input": "-3\n2\n-1 -2\n",
+          "output": "0 1",
+          "hidden": true
+        },
+        {
+          "name": "late pair",
+          "input": "17\n4\n1 5 11 6\n",
+          "output": "2 3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Best Time to Buy and Sell Stock",
+      "slug": "best-time-to-buy-and-sell-stock",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "You are given an array `prices` where `prices[i]` is the price of a given stock on day `i`. Choose one day to buy and a later day to sell so that the profit is maximised. Return the maximum profit you can achieve; return 0 if no profitable transaction exists.\n\nInput:\nThe first line is `n`. The second line is `n` space separated prices.\n\nOutput:\nA single integer: the best profit.",
+      "constraints": "1 <= n <= 10^5. 0 <= prices[i] <= 10^4.",
+      "examples": [
+        {
+          "input": "6\n7 1 5 3 6 4\n",
+          "output": "5",
+          "explanation": "Buy at 1 (day 1), sell at 6 (day 4)."
+        },
+        {
+          "input": "5\n7 6 4 3 1\n",
+          "output": "0",
+          "explanation": "The price only falls."
+        },
+        {
+          "input": "4\n2 4 1 7\n",
+          "output": "6",
+          "explanation": "Buy at 2, sell at 7."
+        }
+      ],
+      "hints": [
+        "Track the cheapest price seen so far.",
+        "For each day, the best profit ending today is today's price minus the running minimum.",
+        "Keep the maximum of those differences."
+      ],
+      "tags": [
+        "one-pass",
+        "greedy"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-121",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "flat",
+          "input": "4\n5 5 5 5\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "single day",
+          "input": "1\n3\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "peak in the middle",
+          "input": "5\n9 4 7 1 3\n",
+          "output": "3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Maximum Subarray",
+      "slug": "maximum-subarray",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "Given an integer array `nums`, find the contiguous subarray with the largest sum and return that sum. An array holding at least one element is guaranteed.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\nA single integer: the maximum subarray sum.",
+      "constraints": "1 <= n <= 10^5. -10^4 <= nums[i] <= 10^4.",
+      "examples": [
+        {
+          "input": "8\n-2 -3 4 -1 -2 1 5 4\n",
+          "output": "11",
+          "explanation": "The subarray [4, -1, -2, 1, 5, 4] sums to 11."
+        },
+        {
+          "input": "1\n-1\n",
+          "output": "-1",
+          "explanation": "The array is all that there is."
+        },
+        {
+          "input": "5\n4 4 4 4 4\n",
+          "output": "20",
+          "explanation": "The whole array."
+        }
+      ],
+      "hints": [
+        "This is Kadane's algorithm.",
+        "At each position the best subarray ending there is either the number itself or the previous best plus it.",
+        "If the running best becomes negative, restart from the current element."
+      ],
+      "tags": [
+        "kadane",
+        "one-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-53",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "zero heavy",
+          "input": "6\n-1 0 0 0 -1 0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "two elements",
+          "input": "2\n-2 1\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "ends negative",
+          "input": "3\n-5 -2 -8\n",
+          "output": "-2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Contains Duplicate",
+      "slug": "contains-duplicate",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "Given an integer array, return `YES` if any value appears at least twice and `NO` otherwise.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= n <= 10^5. -10^9 <= nums[i] <= 10^9.",
+      "examples": [
+        {
+          "input": "4\n1 2 3 1\n",
+          "output": "YES",
+          "explanation": "1 appears twice."
+        },
+        {
+          "input": "3\n1 2 3\n",
+          "output": "NO",
+          "explanation": "All values are distinct."
+        },
+        {
+          "input": "1\n7\n",
+          "output": "NO",
+          "explanation": "A single element cannot repeat."
+        }
+      ],
+      "hints": [
+        "Insert each value into a set as you scan.",
+        "If the set already contains a value you have found a duplicate.",
+        "You can stop the moment you find one."
+      ],
+      "tags": [
+        "set",
+        "hash-map"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-217",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "duplicates at the end",
+          "input": "5\n1 2 3 4 4\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "single element",
+          "input": "1\n-5\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "negatives",
+          "input": "3\n-1 -2 -1\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Product of Array Except Self",
+      "slug": "product-of-array-except-self",
+      "topic": "arrays",
+      "difficulty": 2,
+      "statement": "Given an integer array `nums`, return an array `answer` of the same length where `answer[i]` is the product of every element of `nums` except `nums[i]`. Division may not be used, and the answer must fit in a 32-bit signed integer.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers (none of them is zero except where noted).\n\nOutput:\n`n` integers separated by single spaces.",
+      "constraints": "2 <= n <= 10^5. -30 <= nums[i] <= 30. The intermediate products fit in 32 bits.",
+      "examples": [
+        {
+          "input": "5\n1 2 3 4 5\n",
+          "output": "24 12 8 6 120",
+          "explanation": "Each element divides the total product of 120."
+        },
+        {
+          "input": "5\n-1 1 0 -3 3\n",
+          "output": "-54 27 9 0 0",
+          "explanation": "A zero in the array zeroes most answers."
+        },
+        {
+          "input": "3\n1 1 0\n",
+          "output": "0 0 1",
+          "explanation": "Only the zero itself has a non-zero answer."
+        }
+      ],
+      "hints": [
+        "Compute prefix products into the answer array, left to right.",
+        "Then walk right to left multiplying by a running suffix product.",
+        "Two passes, no division, O(n) time and O(1) extra space beyond the output."
+      ],
+      "tags": [
+        "prefix-product",
+        "two-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-238",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "two elements",
+          "input": "2\n1 2\n",
+          "output": "2 1",
+          "hidden": true
+        },
+        {
+          "name": "all ones",
+          "input": "4\n1 1 1 1\n",
+          "output": "1 1 1 1",
+          "hidden": true
+        },
+        {
+          "name": "leading zero",
+          "input": "4\n0 2 3 4\n",
+          "output": "24 0 0 0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Merge Intervals",
+      "slug": "merge-intervals",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "Given an array of intervals where `intervals[i] = [start, end]`, merge all overlapping intervals and return the result sorted by start time. Two intervals touch when the end of one equals the start of the other; those are merged.\n\nInput:\nThe first line is `n`. The following `n` lines each hold a pair `start end` separated by a space.\n\nOutput:\nOne merged interval per line, written as `start end`.",
+      "constraints": "1 <= n <= 10^4. 0 <= start <= end <= 10^4.",
+      "examples": [
+        {
+          "input": "3\n1 3\n2 6\n8 10\n",
+          "output": "1 6\n8 10",
+          "explanation": "The first two overlap."
+        },
+        {
+          "input": "4\n1 4\n4 5\n5 7\n2 3\n",
+          "output": "1 7",
+          "explanation": "Everything chains into one interval."
+        },
+        {
+          "input": "1\n1 1\n",
+          "output": "1 1",
+          "explanation": "A single zero-length interval."
+        }
+      ],
+      "hints": [
+        "Sort the intervals by their start value first.",
+        "Keep a list of merged intervals; the last one is the only one that can overlap the next interval.",
+        "Merge when the next start is less than or equal to the last end."
+      ],
+      "tags": [
+        "sorting",
+        "interval"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-56",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "disjoint",
+          "input": "3\n1 2\n4 5\n7 8\n",
+          "output": "1 2\n4 5\n7 8",
+          "hidden": true
+        },
+        {
+          "name": "fully contained",
+          "input": "3\n1 10\n2 3\n4 5\n",
+          "output": "1 10",
+          "hidden": true
+        },
+        {
+          "name": "single",
+          "input": "1\n5 9\n",
+          "output": "5 9",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Missing Number",
+      "slug": "missing-number",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "Given an array containing `n` distinct integers drawn from the range `[0, n]`, return the one number that is missing.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers in `[0, n]`.\n\nOutput:\nA single integer: the missing number.",
+      "constraints": "1 <= n <= 10^5. The values are distinct.",
+      "examples": [
+        {
+          "input": "3\n0 1 3\n",
+          "output": "2",
+          "explanation": "2 is missing."
+        },
+        {
+          "input": "2\n0 2\n",
+          "output": "1",
+          "explanation": "1 is missing."
+        },
+        {
+          "input": "1\n1\n",
+          "output": "0",
+          "explanation": "0 is missing."
+        }
+      ],
+      "hints": [
+        "The sum of `[0, n]` is `n * (n + 1) / 2`.",
+        "Subtract the sum of the array from that.",
+        "Or XOR all values in `[0, n]` with the array values; the answer is what is left."
+      ],
+      "tags": [
+        "math",
+        "xor"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-268",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "missing zero",
+          "input": "4\n1 2 3 4\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "last missing",
+          "input": "4\n0 1 2 3\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "middle missing",
+          "input": "5\n0 2 3 4 5\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Move Zeroes",
+      "slug": "move-zeroes",
+      "topic": "arrays",
+      "difficulty": 1,
+      "statement": "Move every `0` in the array to the end, keeping the relative order of the other elements, and do it in place if possible.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\n`n` integers separated by single spaces.",
+      "constraints": "1 <= n <= 10^5. -10^4 <= nums[i] <= 10^4.",
+      "examples": [
+        {
+          "input": "5\n0 1 0 3 12\n",
+          "output": "1 3 12 0 0",
+          "explanation": "Non-zero values keep their order."
+        },
+        {
+          "input": "3\n0 1 2\n",
+          "output": "1 2 0",
+          "explanation": "A single leading zero."
+        },
+        {
+          "input": "1\n0\n",
+          "output": "0",
+          "explanation": "Nothing to move."
+        }
+      ],
+      "hints": [
+        "Keep an index of the next slot a non-zero value should go into.",
+        "Scan left to right; whenever a non-zero value appears, swap it into that slot and advance the slot.",
+        "The tail is already zero once the scan finishes."
+      ],
+      "tags": [
+        "two-pointers",
+        "in-place"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-283",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all zeros",
+          "input": "4\n0 0 0 0\n",
+          "output": "0 0 0 0",
+          "hidden": true
+        },
+        {
+          "name": "no zeros",
+          "input": "3\n1 2 3\n",
+          "output": "1 2 3",
+          "hidden": true
+        },
+        {
+          "name": "trailing zeros",
+          "input": "5\n1 2 0 0 0\n",
+          "output": "1 2 0 0 0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Valid Anagram",
+      "slug": "valid-anagram",
+      "topic": "strings",
+      "difficulty": 1,
+      "statement": "Given two strings, return `YES` when the second is a rearrangement of the first (same letters, same counts, same case) and `NO` otherwise. Spaces count as characters.\n\nInput:\nTwo lines: the first is string `s`, the second is string `t`. Neither contains a newline; both may contain spaces.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= len(s), len(t) <= 10^5. Any printable ASCII.",
+      "examples": [
+        {
+          "input": "anagram\nnagaram\n",
+          "output": "YES",
+          "explanation": "Same letters, different order."
+        },
+        {
+          "input": "rat\ncar\n",
+          "output": "NO",
+          "explanation": "Different letters."
+        },
+        {
+          "input": "a\nab\n",
+          "output": "NO",
+          "explanation": "Different lengths."
+        }
+      ],
+      "hints": [
+        "If the lengths differ the answer is immediately `NO`.",
+        "Count the occurrences of each character in one string and subtract the other's.",
+        "All counts must end at zero."
+      ],
+      "tags": [
+        "counting",
+        "hash-map"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-242",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "identical",
+          "input": "abc\nabc\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "repeated letters",
+          "input": "aabb\nbbaa\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "spaces count",
+          "input": "ab ba\nbaba\n",
+          "output": "NO",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Longest Common Prefix",
+      "slug": "longest-common-prefix",
+      "topic": "strings",
+      "difficulty": 1,
+      "statement": "Write a function to find the longest common prefix shared by an array of strings. If there is no common prefix, print an empty line.\n\nInput:\nThe first line is `n`. The following `n` lines each hold one word (no spaces).\n\nOutput:\nThe common prefix, or an empty line when there is none.",
+      "constraints": "0 <= n <= 10^3. Each word has at most 200 characters.",
+      "examples": [
+        {
+          "input": "3\nflower\nflow\nflight\n",
+          "output": "fl",
+          "explanation": "\"flow\" shares \"fl\" with the others."
+        },
+        {
+          "input": "3\ndog\nracecar\ncar\n",
+          "output": "",
+          "explanation": "Nothing is shared."
+        },
+        {
+          "input": "1\nabc\n",
+          "output": "abc",
+          "explanation": "A single word is its own prefix."
+        }
+      ],
+      "hints": [
+        "Vertical scanning: compare column 0 of every word, then column 1, and so on.",
+        "Stop at the first column where two words differ or a word ends.",
+        "Keep the shortest word as an upper bound on the answer."
+      ],
+      "tags": [
+        "string",
+        "vertical-scan"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-14",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "empty word in the middle",
+          "input": "3\nab\n\nabc\n",
+          "output": "",
+          "hidden": true
+        },
+        {
+          "name": "partial match",
+          "input": "2\nprefix\nprefixes\n",
+          "output": "prefix",
+          "hidden": true
+        },
+        {
+          "name": "identical words",
+          "input": "2\nsame\nsame\n",
+          "output": "same",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Implement strStr",
+      "slug": "implement-strstr",
+      "topic": "strings",
+      "difficulty": 1,
+      "statement": "Return the index of the first occurrence of `needle` in `haystack`, or `-1` if `needle` is not a substring of `haystack`.\n\nInput:\nTwo lines: the needle first, then the haystack.\n\nOutput:\nA single integer index, or `-1`.",
+      "constraints": "1 <= len(needle), len(haystack) <= 10^5.",
+      "examples": [
+        {
+          "input": "sad\nsadbutsad\n",
+          "output": "0",
+          "explanation": "It is a prefix."
+        },
+        {
+          "input": "leeto\nleetcode\n",
+          "output": "-1",
+          "explanation": "Not present."
+        },
+        {
+          "input": "abc\nxabcx\n",
+          "output": "1",
+          "explanation": "The match is not at index 0."
+        }
+      ],
+      "hints": [
+        "Brute force is O(n*m) and is perfectly fine at these sizes.",
+        "Slide the needle across the haystack and compare character by character.",
+        "Return the first index where every character matches; do not return later ones."
+      ],
+      "tags": [
+        "substring",
+        "brute-force"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-28",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "at the end",
+          "input": "abc\nxxabc\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "partial overlap",
+          "input": "issip\nmississippi\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "needle longer",
+          "input": "a\nabc\n",
+          "output": "-1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Group Anagrams",
+      "slug": "group-anagrams",
+      "topic": "strings",
+      "difficulty": 2,
+      "statement": "Group an array of strings by the fact that they are anagrams of one another. Print the groups, one per line, in the order their first member appears in the input. Within a group print the words in their input order, separated by single spaces.\n\nInput:\nThe first line is `n`. The second line is `n` space separated lowercase words.\n\nOutput:\nOne group per line: its words separated by single spaces.",
+      "constraints": "1 <= n <= 10^4. Each word has at most 20 lowercase letters.",
+      "examples": [
+        {
+          "input": "6\nea t ate\n",
+          "output": "eat tea ate\ntan nat\nbat",
+          "explanation": ""
+        },
+        {
+          "input": "5\na b ab ba abc\n",
+          "output": "a b\nab ba\nabc",
+          "explanation": ""
+        },
+        {
+          "input": "1\nword\n",
+          "output": "word",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Two strings are anagrams exactly when their sorted forms are equal.",
+        "Use a dictionary keyed by the sorted letters to hold the group index.",
+        "Print the groups in first-appearance order, which a plain dict already gives you."
+      ],
+      "tags": [
+        "hash-map",
+        "sorting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-49",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "two groups",
+          "input": "4\nab ba cd dc\n",
+          "output": "ab ba\ncd dc",
+          "hidden": true
+        },
+        {
+          "name": "repeated word",
+          "input": "3\na a b\n",
+          "output": "a a\nb",
+          "hidden": true
+        },
+        {
+          "name": "anagrams first",
+          "input": "2\nlisten silent\n",
+          "output": "listen silent",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "String Compression",
+      "slug": "string-compression",
+      "topic": "strings",
+      "difficulty": 2,
+      "statement": "Compress a string by replacing each run of the same character with the character followed by the number of repetitions. Only return the compressed form when it is strictly shorter than the original; otherwise return the original string.\n\nInput:\nOne line: the string to compress.\n\nOutput:\nThe compressed string, or the original when compression does not help.",
+      "constraints": "1 <= len(s) <= 10^4. Any printable ASCII except newline.",
+      "examples": [
+        {
+          "input": "aabcccccaaa\n",
+          "output": "a2b1c5a3",
+          "explanation": "11 characters become 7."
+        },
+        {
+          "input": "abc\n",
+          "output": "abc",
+          "explanation": "Compression would be longer, so keep the original."
+        },
+        {
+          "input": "aabb\n",
+          "output": "a2b2",
+          "explanation": "Ties are compressed because it is not longer."
+        },
+        {
+          "input": "zzzzzzzzzzzzzzzzzzzz\n",
+          "output": "z20",
+          "explanation": "20 characters become 3."
+        }
+      ],
+      "hints": [
+        "Walk the string once, counting how long the current run is.",
+        "Append the character and the count for each run.",
+        "Compare the lengths at the end and prefer the original when they tie."
+      ],
+      "tags": [
+        "run-length",
+        "string"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-471",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single char",
+          "input": "q\n",
+          "output": "q",
+          "hidden": true
+        },
+        {
+          "name": "long run",
+          "input": "aaaaaa\n",
+          "output": "a6",
+          "hidden": true
+        },
+        {
+          "name": "alternating",
+          "input": "ababab\n",
+          "output": "ababab",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Valid Palindrome II",
+      "slug": "valid-palindrome-ii",
+      "topic": "strings",
+      "difficulty": 2,
+      "statement": "Return `YES` if `s` is a palindrome when at most one character is deleted, otherwise `NO`. Upper and lower case are different letters.\n\nInput:\nOne line: the string `s`.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= len(s) <= 10^5. Printable ASCII, spaces allowed.",
+      "examples": [
+        {
+          "input": "aba\n",
+          "output": "YES",
+          "explanation": "Already a palindrome."
+        },
+        {
+          "input": "ab\n",
+          "output": "NO",
+          "explanation": "Deleting either character leaves a single letter, not a match."
+        },
+        {
+          "input": "racecar\n",
+          "output": "YES",
+          "explanation": "Already a palindrome."
+        },
+        {
+          "input": "abca\n",
+          "output": "YES",
+          "explanation": "Delete the final 'a' to get \"abc\", which is not a palindrome - delete the 'b' to get \"aca\"."
+        }
+      ],
+      "hints": [
+        "Two pointers walking inwards.",
+        "At the first mismatch you may delete the left character or the right one - try both.",
+        "Both remaining halves must then be palindromes."
+      ],
+      "tags": [
+        "two-pointers",
+        "palindrome"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-680",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single character",
+          "input": "a\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "middle mismatch",
+          "input": "abcba\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "three mismatches",
+          "input": "abccaa\n",
+          "output": "NO",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Reverse Linked List",
+      "slug": "reverse-linked-list",
+      "topic": "linked-list",
+      "difficulty": 1,
+      "statement": "Given the head of a singly linked list, reverse the list and return the new head. Values are non-negative and distinct; represent the list by its values.\n\nInput:\nThe first line is `n`. The second line is `n` space separated values in list order.\n\nOutput:\n`n` space separated values: the reversed list.",
+      "constraints": "0 <= n <= 10^4.",
+      "examples": [
+        {
+          "input": "5\n1 2 3 4 5\n",
+          "output": "5 4 3 2 1",
+          "explanation": "Every link points backwards."
+        },
+        {
+          "input": "2\n1 2\n",
+          "output": "2 1",
+          "explanation": "Two nodes."
+        },
+        {
+          "input": "1\n7\n",
+          "output": "7",
+          "explanation": "One node is its own reverse."
+        },
+        {
+          "input": "0\n",
+          "output": "",
+          "explanation": "An empty list stays empty."
+        }
+      ],
+      "hints": [
+        "You need three pointers: previous, current and next.",
+        "Save `next` before you overwrite the current node's link.",
+        "Advance all three; the old tail is the new head."
+      ],
+      "tags": [
+        "pointer",
+        "in-place"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-206",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "five nodes",
+          "input": "5\n1 2 3 4 5\n",
+          "output": "5 4 3 2 1",
+          "hidden": true
+        },
+        {
+          "name": "three nodes",
+          "input": "3\n10 20 30\n",
+          "output": "30 20 10",
+          "hidden": true
+        },
+        {
+          "name": "two nodes",
+          "input": "2\n-1 -2\n",
+          "output": "-2 -1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Linked List Cycle",
+      "slug": "linked-list-cycle",
+      "topic": "linked-list",
+      "difficulty": 1,
+      "statement": "Determine whether a linked list has a cycle. After the last node there is a pointer to node index `k` (zero based), or no pointer when `k` is `-1`.\n\nInput:\nThe first line is `n`. The second line is `n` space separated values. The third line is `k`, the index the tail points to, or -1.\n\nOutput:\n`YES` if the list contains a cycle, `NO` otherwise.",
+      "constraints": "0 <= n <= 10^4. -1 <= k < n.",
+      "examples": [
+        {
+          "input": "3\n1 2 3\n1\n",
+          "output": "YES",
+          "explanation": "The tail points back to node 1."
+        },
+        {
+          "input": "3\n1 2 3\n-1\n",
+          "output": "NO",
+          "explanation": "The tail is null."
+        },
+        {
+          "input": "4\n1 2 3 4\n0\n",
+          "output": "YES",
+          "explanation": "The tail points to the head."
+        }
+      ],
+      "hints": [
+        "Floyd's tortoise and hare uses two pointers at different speeds.",
+        "Advance the slow one by one node and the fast one by two.",
+        "If they ever meet there is a cycle; if the fast one reaches the end there is not."
+      ],
+      "tags": [
+        "two-pointers",
+        "floyd"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-141",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "self loop",
+          "input": "1\n5\n0\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "no cycle, one node",
+          "input": "1\n5\n-1\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "cycle to the middle",
+          "input": "5\n1 2 3 4 5\n2\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Merge Two Sorted Lists",
+      "slug": "merge-two-sorted-lists",
+      "topic": "linked-list",
+      "difficulty": 1,
+      "statement": "Merge two sorted lists into one sorted list and return it. Both input lists are sorted in ascending order.\n\nInput:\nThe first line is `n1`, then `n1` values. The next line is `n2`, then `n2` values. All values may be on one line.\n\nOutput:\nAll values of the merged list separated by single spaces.",
+      "constraints": "0 <= n1, n2 <= 10^4. Values are non-negative.",
+      "examples": [
+        {
+          "input": "3\n1 2 4\n3\n1 3 4\n",
+          "output": "1 1 2 3 4 4",
+          "explanation": "Duplicates are kept."
+        },
+        {
+          "input": "1\n0\n2\n0 1\n",
+          "output": "0 0 1",
+          "explanation": "Leading zeros are values too."
+        },
+        {
+          "input": "2\n1 2\n0\n",
+          "output": "1 2",
+          "explanation": "One empty list."
+        }
+      ],
+      "hints": [
+        "A dummy head node removes every special case for the first element.",
+        "Compare the two current values and append the smaller one.",
+        "Attach whatever is left when one list runs out."
+      ],
+      "tags": [
+        "pointer",
+        "merge"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-21",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "both empty",
+          "input": "0\n0\n",
+          "output": "",
+          "hidden": true
+        },
+        {
+          "name": "one empty",
+          "input": "0\n3\n4 5 6\n",
+          "output": "4 5 6",
+          "hidden": true
+        },
+        {
+          "name": "interleaved",
+          "input": "2\n1 4\n2\n2 3\n",
+          "output": "1 2 3 4",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Remove Nth Node From End",
+      "slug": "remove-nth-node-from-end",
+      "topic": "linked-list",
+      "difficulty": 2,
+      "statement": "Remove the `k`th node from the end of a singly linked list and return the remaining values. Count from 1 at the end, so `k = 1` removes the last node.\n\nInput:\nThe first line is `n`. The second line is `n` values. The third line is `k`.\n\nOutput:\nThe remaining values separated by single spaces, or an empty line.",
+      "constraints": "1 <= n <= 10^4. 1 <= k <= n.",
+      "examples": [
+        {
+          "input": "4\n1 2 3 4\n2\n",
+          "output": "1 2 4",
+          "explanation": "Node 3 goes."
+        },
+        {
+          "input": "3\n1 2 3\n3\n",
+          "output": "",
+          "explanation": "Every node is removed."
+        },
+        {
+          "input": "2\n1 2\n1\n",
+          "output": "2",
+          "explanation": "The last node goes."
+        }
+      ],
+      "hints": [
+        "A node `k` places from the end is `k` places from the start in an `n + k` long list, so two pointers `k` apart both moving together find it.",
+        "Advance the first pointer `k` steps, then walk both until the first hits the end.",
+        "The second pointer's previous node is the one to unlink."
+      ],
+      "tags": [
+        "pointer",
+        "two-pointers"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-19",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "remove the head",
+          "input": "3\n1 2 3\n3\n",
+          "output": "2 3",
+          "hidden": true
+        },
+        {
+          "name": "remove the middle",
+          "input": "5\n1 2 3 4 5\n3\n",
+          "output": "1 2 4 5",
+          "hidden": true
+        },
+        {
+          "name": "single node",
+          "input": "1\n9\n1\n",
+          "output": "",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Add Two Numbers",
+      "slug": "add-two-numbers",
+      "topic": "linked-list",
+      "difficulty": 2,
+      "statement": "Two non-empty linked lists represent two non-negative integers. Their digits are stored in reverse order (least significant digit first). Add the two numbers and return the sum as a list of digits, also least significant digit first.\n\nInput:\nThe first line is `n1`, then `n1` digits of the first number. The next line is `n2`, then `n2` digits of the second number. Digits are 0 to 9.\n\nOutput:\nThe digits of the sum, least significant first, separated by single spaces.",
+      "constraints": "Each list has at least one digit; no leading zeros unless the number is 0.",
+      "examples": [
+        {
+          "input": "3\n2 4 3\n3\n5 6 5\n",
+          "output": "9 0 7",
+          "explanation": "342 + 565 = 907."
+        },
+        {
+          "input": "1\n5\n1\n5\n",
+          "output": "1 0",
+          "explanation": "5 + 5 = 10."
+        },
+        {
+          "input": "3\n9 9 9\n1\n1\n",
+          "output": "1 0 0 0",
+          "explanation": "999 + 1 = 1000."
+        }
+      ],
+      "hints": [
+        "Add the two head digits and keep a carry of 0 or 1.",
+        "Append the sum modulo 10 and carry the sum divided by 10.",
+        "After both lists are exhausted, append one final digit if the carry is still set."
+      ],
+      "tags": [
+        "pointer",
+        "carry"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-2",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "different lengths",
+          "input": "2\n1 8\n2\n0 1\n",
+          "output": "9 1",
+          "hidden": true
+        },
+        {
+          "name": "carry chain",
+          "input": "2\n9 9\n2\n9 9\n",
+          "output": "1 9 8",
+          "hidden": true
+        },
+        {
+          "name": "zero plus zero",
+          "input": "1\n0\n1\n0\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Valid Parentheses",
+      "slug": "valid-parentheses",
+      "topic": "stack",
+      "difficulty": 1,
+      "statement": "Given a string containing only the characters `(`, `)`, `{`, `}`, `[` and `]`, decide whether the brackets are correctly matched and nested. Return `YES` when they are.\n\nInput:\nOne line: the bracket string. It is never empty.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= len(s) <= 10^4. Only the six bracket characters appear.",
+      "examples": [
+        {
+          "input": "()[]{}",
+          "output": "YES",
+          "explanation": "Three matched pairs in order."
+        },
+        {
+          "input": "([)]",
+          "output": "NO",
+          "explanation": "The brackets interleave instead of nesting."
+        },
+        {
+          "input": "(]",
+          "output": "NO",
+          "explanation": "Wrong closing bracket."
+        },
+        {
+          "input": "{[()]}",
+          "output": "YES",
+          "explanation": "Correctly nested."
+        }
+      ],
+      "hints": [
+        "Push opening brackets onto a stack.",
+        "On a closing bracket the stack must be non-empty and its top must be the matching opener.",
+        "At the end the stack must be empty."
+      ],
+      "tags": [
+        "stack",
+        "validation"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-20",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "deep nesting",
+          "input": "(((())))\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "single opener",
+          "input": "(\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "mismatched types",
+          "input": "([)]\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "all types",
+          "input": "({[]})\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Min Stack",
+      "slug": "min-stack",
+      "topic": "stack",
+      "difficulty": 2,
+      "statement": "Design a stack that supports pushing a value, popping the top value, reading the top value and reading the minimum value, all in constant time.\n\nInput:\nThe first line is `n`, the number of commands. Each of the following `n` lines is one of `push v`, `pop`, `top` or `getMin`.\n\nOutput:\nOne line per `top` and `getMin` command, in order. Print `empty` for `top` on an empty stack.",
+      "constraints": "1 <= n <= 10^4. Values are integers in [-10^9, 10^9].",
+      "examples": [
+        {
+          "input": "7\npush -2\npush 0\npush -3\ngetMin\npop\ntop\ngetMin\n",
+          "output": "-3\n0\n-2",
+          "explanation": "The minimum of [-2, 0] after popping -3 is -2."
+        },
+        {
+          "input": "4\npush 1\npush 1\ntop\ngetMin\n",
+          "output": "1\n1",
+          "explanation": "A repeated minimum."
+        },
+        {
+          "input": "6\npush 1\npush 2\npop\ntop\npop\ntop\n",
+          "output": "1\nempty",
+          "explanation": "Popping twice empties it."
+        }
+      ],
+      "hints": [
+        "A plain stack cannot pop the minimum in constant time.",
+        "Store pairs (value, minimum so far) on a second stack.",
+        "Pop both stacks together; the new top holds the next minimum."
+      ],
+      "tags": [
+        "stack",
+        "design"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-155",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single element",
+          "input": "3\npush 5\ngetMin\ntop\n",
+          "output": "5\n5",
+          "hidden": true
+        },
+        {
+          "name": "pop then min",
+          "input": "5\npush 3\npush 1\ngetMin\npop\ngetMin\n",
+          "output": "1\n3",
+          "hidden": true
+        },
+        {
+          "name": "min at the top",
+          "input": "4\npush 1\npush -5\ngetMin\ntop\n",
+          "output": "-5\n-5",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Daily Temperatures",
+      "slug": "daily-temperatures",
+      "topic": "stack",
+      "difficulty": 1,
+      "statement": "Given daily temperatures, for each day return how many days you would have to wait for a warmer day. If no warmer day exists, the answer is 0.\n\nInput:\nThe first line is `n`. The second line is `n` space separated temperatures.\n\nOutput:\n`n` space separated integers: the number of days to wait.",
+      "constraints": "1 <= n <= 10^5. 30 <= temperatures[i] <= 100.",
+      "examples": [
+        {
+          "input": "8\n73 74 75 71 69 72 76 73\n",
+          "output": "1 1 4 2 1 1 0 0",
+          "explanation": "The 71 waits two days for 76."
+        },
+        {
+          "input": "4\n30 40 50 60\n",
+          "output": "1 1 1 0",
+          "explanation": "Every day is warmer than the one before."
+        },
+        {
+          "input": "4\n60 60 60 60\n",
+          "output": "0 0 0 0",
+          "explanation": "Nothing is ever warmer."
+        }
+      ],
+      "hints": [
+        "A forward scan cannot know the future; use a stack of unresolved days.",
+        "While the stack is non-empty and the current temperature is warmer than the temperature on the stack's top day, pop it and record today's index difference.",
+        "Days left on the stack at the end get 0."
+      ],
+      "tags": [
+        "monotonic-stack",
+        "one-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-739",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "descending",
+          "input": "4\n80 70 60 50\n",
+          "output": "0 0 0 0",
+          "hidden": true
+        },
+        {
+          "name": "one rise",
+          "input": "3\n30 40 20\n",
+          "output": "1 0 0",
+          "hidden": true
+        },
+        {
+          "name": "alternating",
+          "input": "5\n60 70 60 70 60\n",
+          "output": "1 0 1 0 0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Next Greater Element I",
+      "slug": "next-greater-element-i",
+      "topic": "stack",
+      "difficulty": 1,
+      "statement": "For each element of an array, return the first greater element to its right, or `-1` when there is none. Only values from the same array may be returned.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\n`n` space separated values: the next greater element or `-1`.",
+      "constraints": "1 <= n <= 10^5. -10^9 <= nums[i] <= 10^9.",
+      "examples": [
+        {
+          "input": "8\n1 2 1 5 6 2 3 1\n",
+          "output": "2 5 5 6 -1 3 -1 -1",
+          "explanation": "The last two have no greater element."
+        },
+        {
+          "input": "5\n5 4 3 2 1\n",
+          "output": "-1 -1 -1 -1 -1",
+          "explanation": "The array only falls."
+        },
+        {
+          "input": "1\n1\n",
+          "output": "-1",
+          "explanation": "A single element."
+        }
+      ],
+      "hints": [
+        "Keep a stack of values whose answer is still unknown.",
+        "For each new value, pop every smaller value and fill its answer with the new one.",
+        "Whatever remains on the stack has no greater element to its right."
+      ],
+      "tags": [
+        "monotonic-stack",
+        "one-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-496",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "two equal peaks",
+          "input": "5\n2 1 2 1 3\n",
+          "output": "3 2 3 3 -1",
+          "hidden": true
+        },
+        {
+          "name": "strictly increasing",
+          "input": "4\n1 2 3 4\n",
+          "output": "2 3 4 -1",
+          "hidden": true
+        },
+        {
+          "name": "plateau",
+          "input": "3\n1 2 2\n",
+          "output": "2 -1 -1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Implement Queue Using Stacks",
+      "slug": "implement-queue-using-stacks",
+      "topic": "queue",
+      "difficulty": 2,
+      "statement": "Design a first-in-first-out queue using only stacks. Support `push v`, `pop`, `peek` and `empty` operations.\n\nInput:\nThe first line is `n`, the number of commands. Each of the following `n` lines is one of `push v`, `pop` or `peek`.\n\nOutput:\nOne line per `pop` and `peek` command. Print `empty` when the queue is empty.",
+      "constraints": "1 <= n <= 10^4. Values are integers.",
+      "examples": [
+        {
+          "input": "6\npush 1\npush 2\npop\npeek\npop\npop\n",
+          "output": "1\n2\n2\nempty",
+          "explanation": "FIFO order."
+        },
+        {
+          "input": "3\npush 5\npop\npop\n",
+          "output": "5\nempty",
+          "explanation": "Draining the queue."
+        },
+        {
+          "input": "4\npeek\npush 3\npop\npop\n",
+          "output": "empty\n3\nempty",
+          "explanation": "Peeking an empty queue."
+        }
+      ],
+      "hints": [
+        "Use two stacks: an input stack for pushes and an output stack for removals.",
+        "Pop from the output stack when it is empty by transferring everything from the input stack.",
+        "Peek is then just a pop without the removal."
+      ],
+      "tags": [
+        "stack",
+        "design"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-232",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single push and pop",
+          "input": "2\npush 7\npop\n",
+          "output": "7",
+          "hidden": true
+        },
+        {
+          "name": "interleaved",
+          "input": "5\npush 1\npop\npush 2\npop\npop\n",
+          "output": "1\n2\nempty",
+          "hidden": true
+        },
+        {
+          "name": "negative values",
+          "input": "4\npush -1\npush -2\npop\npop\n",
+          "output": "-1\n-2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Task Scheduler",
+      "slug": "task-scheduler",
+      "topic": "queue",
+      "difficulty": 2,
+      "statement": "You are given a list of tasks, each a single character, and a cooldown `k`: two identical tasks must be at least `k` positions apart in the schedule. Return the length of the shortest valid schedule. Use the idles that are actually required; when there are none, do not pad the schedule.\n\nInput:\nThe first line is `k`, the cooldown. The second line is the task string.\n\nOutput:\nA single integer: the minimum schedule length.",
+      "constraints": "1 <= len(tasks) <= 10^4. k >= 0.",
+      "examples": [
+        {
+          "input": "4\nAABBCD\n",
+          "output": "8",
+          "explanation": "Two frames of four slots each."
+        },
+        {
+          "input": "3\nAAABBC\n",
+          "output": "6",
+          "explanation": "No idles are needed here."
+        },
+        {
+          "input": "0\nA\n",
+          "output": "1",
+          "explanation": "A cooldown of zero needs no gaps."
+        }
+      ],
+      "hints": [
+        "Only the most frequent tasks determine the number of frames.",
+        "Frames = ceil(total tasks / cooldown); if the most frequent count exceeds the frame count, the answer is maxFreq + (frames - 1) * cooldown.",
+        "Otherwise the answer is simply frames * cooldown."
+      ],
+      "tags": [
+        "greedy",
+        "counting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-621",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "many distinct",
+          "input": "2\nABCDEFG\n",
+          "output": "7",
+          "hidden": true
+        },
+        {
+          "name": "one task type",
+          "input": "4\nAAAAAA\n",
+          "output": "24",
+          "hidden": true
+        },
+        {
+          "name": "tight fit",
+          "input": "1\nABC\n",
+          "output": "3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Sliding Window Maximum",
+      "slug": "sliding-window-maximum",
+      "topic": "queue",
+      "difficulty": 2,
+      "statement": "Given an array of integers and a window size `k`, return the maximum value in each window of size `k` as it slides from left to right.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers. The third line is `k`.\n\nOutput:\n`n - k + 1` space separated integers: the window maxima.",
+      "constraints": "1 <= n <= 10^5. 1 <= k <= n. -10^4 <= nums[i] <= 10^4.",
+      "examples": [
+        {
+          "input": "10\n2 1 3 4 6 3 5 4 6 9\n3\n",
+          "output": "3 3 5 5 6 7",
+          "explanation": "Eight windows of size three."
+        },
+        {
+          "input": "4\n1 2 3 4\n2\n",
+          "output": "2 3 4",
+          "explanation": "Windows of size two."
+        },
+        {
+          "input": "1\n5\n1\n",
+          "output": "5",
+          "explanation": "A single window of size one."
+        }
+      ],
+      "hints": [
+        "Keep a monotonic deque of indices whose values are in decreasing order.",
+        "Remove indices from the front when they fall out of the window.",
+        "Remove indices from the back while their value is not larger than the new value; the front of the deque is then the window maximum."
+      ],
+      "tags": [
+        "monotonic-deque",
+        "sliding-window"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-239",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "window of one",
+          "input": "4\n7 2 4 1\n1\n",
+          "output": "7 2 4 1",
+          "hidden": true
+        },
+        {
+          "name": "window equals n",
+          "input": "3\n3 1 2\n3\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "descending",
+          "input": "5\n9 8 7 6 5\n2\n",
+          "output": "9 8 7 6",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Largest Rectangle in Histogram",
+      "slug": "largest-rectangle-in-histogram",
+      "topic": "queue",
+      "difficulty": 3,
+      "statement": "Given an array of bar heights, return the largest area of a rectangle that can be drawn with the bars as its sides, aligned to the axis.\n\nInput:\nThe first line is `n`. The second line is `n` space separated non-negative heights.\n\nOutput:\nA single integer: the largest area.",
+      "constraints": "1 <= n <= 10^5. 0 <= heights[i] <= 10^5.",
+      "examples": [
+        {
+          "input": "7\n2 1 5 6 2 3\n",
+          "output": "10",
+          "explanation": "Bars of height 5 and 6 span four units."
+        },
+        {
+          "input": "2\n4 2\n",
+          "output": "4",
+          "explanation": "The tallest single bar."
+        },
+        {
+          "input": "5\n2 1 2 3 4\n",
+          "output": "4",
+          "explanation": "Four bars of height at least one."
+        }
+      ],
+      "hints": [
+        "For every bar, consider the widest rectangle for which it is the shortest bar.",
+        "A monotonic stack of indices finds the previous and next smaller bars.",
+        "Sentinel bars of height 0 at both ends flush the stack at the end."
+      ],
+      "tags": [
+        "monotonic-stack",
+        "divide-and-conquer"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-84",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all zero",
+          "input": "4\n0 0 0 0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "single bar",
+          "input": "1\n7\n",
+          "output": "7",
+          "hidden": true
+        },
+        {
+          "name": "pyramid",
+          "input": "5\n2 1 2 3 4\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "duplicate heights",
+          "input": "3\n2 2 2\n",
+          "output": "6",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Kth Largest Element in an Array",
+      "slug": "kth-largest-element-in-an-array",
+      "topic": "heap",
+      "difficulty": 1,
+      "statement": "Return the `k`th largest element of an unsorted array, where the largest is rank 1. It must be the `k`th distinct value.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers. The third line is `k`.\n\nOutput:\nA single integer: the kth largest value.",
+      "constraints": "1 <= n <= 10^5. 1 <= k <= n. All values are distinct.",
+      "examples": [
+        {
+          "input": "6\n3 2 1 5 6 4\n2\n",
+          "output": "5",
+          "explanation": "The second largest of [1..6] is 5."
+        },
+        {
+          "input": "3\n3 2 1\n1\n",
+          "output": "3",
+          "explanation": "Rank 1 is the largest."
+        },
+        {
+          "input": "4\n1 2 3 4\n4\n",
+          "output": "1",
+          "explanation": "Rank 4 is the smallest."
+        }
+      ],
+      "hints": [
+        "Sorting is fine for an interview answer and O(n log n).",
+        "A heap of size k gives O(n log k): push each value and pop the smallest when it is larger than the top.",
+        "Quickselect does it in expected O(n) if you need the asymptotics."
+      ],
+      "tags": [
+        "heap",
+        "selection"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-215",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "k in the middle",
+          "input": "5\n5 4 3 2 1\n3\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "single element",
+          "input": "1\n42\n1\n",
+          "output": "42",
+          "hidden": true
+        },
+        {
+          "name": "negatives",
+          "input": "5\n-1 -2 -3 -4 -5\n2\n",
+          "output": "-2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Top K Frequent Elements",
+      "slug": "top-k-frequent-elements",
+      "topic": "heap",
+      "difficulty": 1,
+      "statement": "Return the `k` most frequent values in an array, ordered by decreasing frequency with ties broken by ascending value.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers. The third line is `k`.\n\nOutput:\n`k` space separated values, one line.",
+      "constraints": "1 <= n <= 10^5. 1 <= k <= number of distinct values.",
+      "examples": [
+        {
+          "input": "6\n1 1 1 2 2 3\n2\n",
+          "output": "1 2",
+          "explanation": "1 appears three times, 2 twice."
+        },
+        {
+          "input": "1\n1\n1\n",
+          "output": "1",
+          "explanation": "One distinct value."
+        },
+        {
+          "input": "4\n1 2 3 4\n4\n",
+          "output": "1 2 3 4",
+          "explanation": "All frequencies are one."
+        }
+      ],
+      "hints": [
+        "Count the occurrences first with a dictionary or a Counter.",
+        "Sort the distinct values by (-frequency, value) and take the first `k`.",
+        "A bucket sort by frequency is the linear alternative."
+      ],
+      "tags": [
+        "counting",
+        "heap"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-347",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "tie on frequency",
+          "input": "4\n1 2 3 4\n4\n",
+          "output": "1 2 3 4",
+          "hidden": true
+        },
+        {
+          "name": "repeated tie",
+          "input": "5\n5 4 4 5 3\n2\n",
+          "output": "4 5",
+          "hidden": true
+        },
+        {
+          "name": "single element",
+          "input": "1\n9\n1\n",
+          "output": "9",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Merge K Sorted Arrays",
+      "slug": "merge-k-sorted-arrays",
+      "topic": "heap",
+      "difficulty": 2,
+      "statement": "Given `k` sorted arrays, return one sorted array containing all their values.\n\nInput:\nThe first line is `k`. Then, for each array: a line with its length followed by a line with that many space separated integers.\n\nOutput:\nAll values, sorted, separated by single spaces.",
+      "constraints": "1 <= k <= 10^3. The total number of values is at most 10^5.",
+      "examples": [
+        {
+          "input": "3\n3\n1 4 5\n3\n2 6 7\n1\n3\n",
+          "output": "1 2 3 4 5 6 7",
+          "explanation": "Three arrays of size 3, 3 and 1."
+        },
+        {
+          "input": "2\n2\n1 3\n2\n2 4\n",
+          "output": "1 2 3 4",
+          "explanation": "Two arrays of size two."
+        },
+        {
+          "input": "1\n1\n7\n",
+          "output": "7",
+          "explanation": "A single array."
+        }
+      ],
+      "hints": [
+        "Merging arrays one at a time is O(total * k).",
+        "Put one element of each array in a min-heap, pop the smallest, and push that array's next element.",
+        "Repeat until the heap is empty."
+      ],
+      "tags": [
+        "heap",
+        "merge"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-23",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "two empty arrays",
+          "input": "2\n0\n0\n",
+          "output": "",
+          "hidden": true
+        },
+        {
+          "name": "unsorted lengths",
+          "input": "3\n1\n5\n2\n1 2\n2\n8 9\n",
+          "output": "1 2 5 8 9",
+          "hidden": true
+        },
+        {
+          "name": "one array of two",
+          "input": "2\n2\n0 1\n1\n2\n",
+          "output": "0 1 2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Implement Trie",
+      "slug": "implement-trie",
+      "topic": "trie",
+      "difficulty": 2,
+      "statement": "Implement a prefix tree with three operations: `insert word`, `search word` (a full word) and `startsWith prefix` (a prefix, possibly a whole word).\n\nInput:\nThe first line is `n`, the number of commands. Each of the following `n` lines is one of `insert <word>`, `search <word>` or `startsWith <prefix>`.\n\nOutput:\nOne line per command: `true`, `false`, or nothing for `insert`.",
+      "constraints": "1 <= n <= 10^4. Words are lowercase letters, at most 100 characters.",
+      "examples": [
+        {
+          "input": "6\ninsert apple\nsearch apple\nsearch app\nstartsWith app\nsearch aple\nstartsWith b\n",
+          "output": "true\nfalse\ntrue\nfalse\nfalse",
+          "explanation": ""
+        },
+        {
+          "input": "4\ninsert hello\nsearch world\nstartsWith hell\nsearch hell\n",
+          "output": "false\ntrue\nfalse",
+          "explanation": ""
+        },
+        {
+          "input": "2\ninsert a\nstartsWith b\n",
+          "output": "false",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Each node holds a dictionary from character to child node, plus an `is_word` flag.",
+        "`search` walks the whole word and requires the final node to be marked.",
+        "`startsWith` walks the prefix only and never requires the final node to be a word."
+      ],
+      "tags": [
+        "trie",
+        "design"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-208",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "empty prefix",
+          "input": "2\ninsert a\nstartsWith \n",
+          "output": "true",
+          "hidden": true
+        },
+        {
+          "name": "prefix is a word",
+          "input": "2\ninsert ab\nsearch ab\n",
+          "output": "true",
+          "hidden": true
+        },
+        {
+          "name": "word not inserted",
+          "input": "3\ninsert ab\nsearch abc\nsearch c\n",
+          "output": "false\nfalse",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Word Search II",
+      "slug": "word-search-ii",
+      "topic": "trie",
+      "difficulty": 3,
+      "statement": "Given a grid of single characters and a list of words, return the words that exist in the grid. Words are found by moving left, right, up or down, each cell being used at most once per word. Print the found words sorted alphabetically, separated by spaces on one line; print an empty line when nothing is found.\n\nInput:\nThe first line is `r c`. The following `r` lines hold the grid rows. Then a line with `m`, followed by `m` lines each holding one word.\n\nOutput:\nThe found words in alphabetical order, space separated, on one line.",
+      "constraints": "1 <= r, c <= 12. Each cell is a lowercase letter. 1 <= m <= 1000.",
+      "examples": [
+        {
+          "input": "4 4\noaan\netae\nihkr\niflv\n4\noath\npea\neat\nrain\n",
+          "output": "eat oath",
+          "explanation": "\"eat\" reads down and right; \"oath\" reads across and down."
+        },
+        {
+          "input": "1 3\nabc\n2\nabc\nxyz\n",
+          "output": "abc",
+          "explanation": ""
+        },
+        {
+          "input": "2 2\naa\naa\n1\naaa\n",
+          "output": "",
+          "explanation": "The word needs three cells."
+        }
+      ],
+      "hints": [
+        "Searching every word separately is exponential in the number of words.",
+        "Build a trie of the words, then walk the grid with a single traversal, pruning as soon as the current prefix is not in the trie.",
+        "Delete a found word from the trie so it is not reported twice."
+      ],
+      "tags": [
+        "trie",
+        "backtracking"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-212",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single cell",
+          "input": "1 1\nx\n2\nx\ny\n",
+          "output": "x",
+          "hidden": true
+        },
+        {
+          "name": "diagonal only",
+          "input": "2 2\nab\ncd\n2\nbd\nac\n",
+          "output": "bd",
+          "hidden": true
+        },
+        {
+          "name": "vertical word",
+          "input": "3 1\na\nb\nc\n2\nabc\ncb\n",
+          "output": "abc",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Invert Binary Tree",
+      "slug": "invert-binary-tree",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Invert a binary tree by swapping every node's left and right subtrees.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[3,9,20,null,null,15,7]`, where `null` is a missing child. Trailing nulls may be omitted.\n\nOutput:\nThe inverted tree in the same bracketed form.",
+      "constraints": "0 <= n <= 10^4.",
+      "examples": [
+        {
+          "input": "[4,2,7,1,3,6,9]\n",
+          "output": "[4,7,2,9,6,3,1]",
+          "explanation": "Every level is mirrored."
+        },
+        {
+          "input": "[2,1,3]\n",
+          "output": "[2,3,1]",
+          "explanation": "The root's children swap."
+        },
+        {
+          "input": "[1,2]\n",
+          "output": "[1,null,2]",
+          "explanation": "A single left child moves to the right."
+        }
+      ],
+      "hints": [
+        "Swap `node.left` and `node.right`, then recurse into both.",
+        "The recursion order does not matter once the swap is done.",
+        "Rebuilding level by level works too if you prefer not to mutate."
+      ],
+      "tags": [
+        "tree",
+        "recursion"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-226",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single node",
+          "input": "[1]\n",
+          "output": "[1]",
+          "hidden": true
+        },
+        {
+          "name": "left chain",
+          "input": "[1,2,null,3]\n",
+          "output": "[1,null,2,null,3]",
+          "hidden": true
+        },
+        {
+          "name": "full tree",
+          "input": "[1,2,3,4,5,6,7]\n",
+          "output": "[1,3,2,7,6,5,4]",
+          "hidden": true
+        },
+        {
+          "name": "empty tree",
+          "input": "[]\n",
+          "output": "[]",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Maximum Depth of Binary Tree",
+      "slug": "maximum-depth-of-binary-tree",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Return the maximum depth of a binary tree, counting the nodes on the longest root to leaf path. An empty tree has depth 0.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[3,9,20,null,null,15,7]`, where `null` is a missing child.\n\nOutput:\nA single integer: the depth.",
+      "constraints": "0 <= n <= 10^4.",
+      "examples": [
+        {
+          "input": "[3,9,20,null,null,15,7]\n",
+          "output": "3",
+          "explanation": "Root, then 20, then 15."
+        },
+        {
+          "input": "[1]\n",
+          "output": "1",
+          "explanation": "A single node."
+        },
+        {
+          "input": "[1,null]\n",
+          "output": "1",
+          "explanation": "A single child."
+        }
+      ],
+      "hints": [
+        "Depth is 1 plus the deeper of the two subtree depths.",
+        "The base case is an empty subtree, whose depth is 0.",
+        "An iterative level-order traversal with a queue works too."
+      ],
+      "tags": [
+        "tree",
+        "dfs"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-104",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "perfect tree",
+          "input": "[1,2,3,4,5,6,7]\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "single node",
+          "input": "[9]\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "left chain",
+          "input": "[1,2,null,3,null,4,null,5]\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "empty tree",
+          "input": "[]\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Same Tree",
+      "slug": "same-tree",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Decide whether two binary trees are identical: same structure and same values at every position.\n\nInput:\nTwo lines, each holding one tree in bracketed level-order form, e.g. `[1,2,3]`.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "0 <= n1, n2 <= 10^4.",
+      "examples": [
+        {
+          "input": "[1,2,3]\n[1,2,3]\n",
+          "output": "YES",
+          "explanation": "Identical."
+        },
+        {
+          "input": "[1,2]\n[1,null,2]\n",
+          "output": "NO",
+          "explanation": "Same values, different shape."
+        },
+        {
+          "input": "[1,2,3,4]\n[1,2,3,4]\n",
+          "output": "YES",
+          "explanation": "Identical."
+        }
+      ],
+      "hints": [
+        "Compare the two roots first: different values means `NO`.",
+        "Both being empty means the subtrees match; one empty means they do not.",
+        "Recurse on the left pair and the right pair."
+      ],
+      "tags": [
+        "tree",
+        "dfs"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-100",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "different values",
+          "input": "[1,2,3]\n[1,2,4]\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "different shape",
+          "input": "[1,2]\n[1,2,3]\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "both single",
+          "input": "[5]\n[5]\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "both empty",
+          "input": "[]\n[]\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Validate Binary Search Tree",
+      "slug": "validate-binary-search-tree",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Decide whether a binary tree is a valid BST: for every node, all values in its left subtree are strictly smaller and all values in its right subtree are strictly larger.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[2,1,3]`, where `null` is a missing child.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "0 <= n <= 10^4. Values are 32-bit signed integers.",
+      "examples": [
+        {
+          "input": "[2,1,3]\n",
+          "output": "YES",
+          "explanation": "A valid BST."
+        },
+        {
+          "input": "[5,1,4,null,null,3,6]\n",
+          "output": "NO",
+          "explanation": "3 sits in the right subtree of 5 but is smaller."
+        },
+        {
+          "input": "[10,5,15]\n",
+          "output": "YES",
+          "explanation": "Another valid BST."
+        }
+      ],
+      "hints": [
+        "Checking only against the immediate parent is not enough.",
+        "Pass the allowed range down the recursion and tighten it at each node.",
+        "An in-order traversal must come out strictly increasing."
+      ],
+      "tags": [
+        "tree",
+        "bst"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-98",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "boundary values",
+          "input": "[1,1,1]\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "deep violation",
+          "input": "[10,5,15,null,null,6,20]\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "negative values",
+          "input": "[-1,-2,-3]\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "right chain",
+          "input": "[-10,5,15,null,null,16,20]\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Binary Tree Level Order Traversal",
+      "slug": "binary-tree-level-order-traversal",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Return the values of a binary tree in breadth-first order, printed on one line.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[3,9,20,null,null,15,7]`, where `null` is a missing child.\n\nOutput:\nThe node values in breadth-first order, space separated, on one line.",
+      "constraints": "0 <= n <= 10^4.",
+      "examples": [
+        {
+          "input": "[3,9,20,null,null,15,7]\n",
+          "output": "3 9 20 15 7",
+          "explanation": "Level 0, then 1, then 2."
+        },
+        {
+          "input": "[1]\n",
+          "output": "1",
+          "explanation": "One node."
+        },
+        {
+          "input": "[1,2,3]\n",
+          "output": "1 2 3",
+          "explanation": "Three nodes."
+        }
+      ],
+      "hints": [
+        "Breadth-first order is exactly what a queue gives you.",
+        "Push the root, pop a node and push its non-null children.",
+        "Repeat until the queue is empty; the order of the popped values is the answer."
+      ],
+      "tags": [
+        "tree",
+        "bfs"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-102",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "left skewed",
+          "input": "[1,2,null,3]\n",
+          "output": "1 2 3",
+          "hidden": true
+        },
+        {
+          "name": "single node",
+          "input": "[4]\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "two levels",
+          "input": "[1,2,3,4,5]\n",
+          "output": "1 2 3 4 5",
+          "hidden": true
+        },
+        {
+          "name": "empty tree",
+          "input": "[]\n",
+          "output": "",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Diameter of Binary Tree",
+      "slug": "diameter-of-binary-tree",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Return the diameter of a binary tree: the number of edges on the longest path between any two nodes. A single node has diameter 0.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[1,2,3,4,5]`, where `null` is a missing child.\n\nOutput:\nA single integer: the diameter in edges.",
+      "constraints": "0 <= n <= 10^4.",
+      "examples": [
+        {
+          "input": "[1,2,3,4,5]\n",
+          "output": "3",
+          "explanation": "The path 4-2-1-3."
+        },
+        {
+          "input": "[1]\n",
+          "output": "0",
+          "explanation": "A single node."
+        },
+        {
+          "input": "[1,2]\n",
+          "output": "1",
+          "explanation": "Two nodes."
+        }
+      ],
+      "hints": [
+        "The longest path through a node joins its two deepest subtrees.",
+        "A post-order traversal computes each subtree's height and tracks the maximum.",
+        "Count edges, so a lone node's height is 0 and two joined heights plus two."
+      ],
+      "tags": [
+        "tree",
+        "dfs"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-543",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "balanced",
+          "input": "[1,2,3,4,5,6,7]\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "right chain",
+          "input": "[1,null,2]\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "left chain",
+          "input": "[1,2]\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "two deep arms",
+          "input": "[1,2,null,3,null,4]\n",
+          "output": "3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Lowest Common Ancestor of a Binary Tree",
+      "slug": "lowest-common-ancestor-of-binary-tree",
+      "topic": "tree",
+      "difficulty": 2,
+      "statement": "Given a binary tree and two distinct nodes `p` and `q` identified by their values, return the value of their lowest common ancestor. The answer is guaranteed to exist.\n\nInput:\nLine 1: the tree in bracketed level-order form, e.g. `[3,5,1,6,2,4,7]`. Line 2: the two values `p` and `q`, space separated.\n\nOutput:\nA single integer: the ancestor's value.",
+      "constraints": "0 <= n <= 10^4. `p` and `q` both appear in the tree and differ.",
+      "examples": [
+        {
+          "input": "[3,5,1,6,2,4,7]\n5 1\n",
+          "output": "3",
+          "explanation": "Both hang off the root's left subtree."
+        },
+        {
+          "input": "[2,1,3]\n1 3\n",
+          "output": "2",
+          "explanation": "The root is the ancestor."
+        },
+        {
+          "input": "[3,5,1,6,2,4,7]\n5 4\n",
+          "output": "3",
+          "explanation": "5 is in the left subtree, 4 in the right."
+        }
+      ],
+      "hints": [
+        "Descend until a subtree contains both nodes.",
+        "That node is the answer: either one of them is it, or the two nodes were found in different subtrees.",
+        "Return a sentinel for \"not in this subtree\" and compare identities."
+      ],
+      "tags": [
+        "tree",
+        "recursion"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-236",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "ancestor is q",
+          "input": "[3,5,1,6,2,4,7]\n5 6\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "deep",
+          "input": "[3,5,1,6,2,4,7]\n6 4\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "root is p",
+          "input": "[1,2]\n1 2\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "siblings",
+          "input": "[1,2,3]\n2 3\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Binary Tree Maximum Path Sum",
+      "slug": "binary-tree-maximum-path-sum",
+      "topic": "tree",
+      "difficulty": 3,
+      "statement": "A path in a binary tree may start at any node, go down through at most one child per node and end at any node - it does not have to start at the root. Return the maximum sum over all such paths. Nodes may hold negative values, so an empty path is not allowed.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[-10,9,20,null,null,15,7]`, where `null` is a missing child.\n\nOutput:\nA single integer: the maximum path sum.",
+      "constraints": "1 <= n <= 3 * 10^4. -10^3 <= value <= 10^3.",
+      "examples": [
+        {
+          "input": "[1,2,3]\n",
+          "output": "6",
+          "explanation": "2 + 1 + 3."
+        },
+        {
+          "input": "[-10]\n",
+          "output": "-10",
+          "explanation": "A single negative node must still be taken."
+        },
+        {
+          "input": "[-10,9,20,null,null,15,7]\n",
+          "output": "42",
+          "explanation": "15 + 20 + 7."
+        }
+      ],
+      "hints": [
+        "A recursive call should return the best single-branch sum that continues upward.",
+        "At each node the answer may use both children: left + value + right.",
+        "Only the larger of the two child sums is returned upward; the other is used once and discarded."
+      ],
+      "tags": [
+        "tree",
+        "post-order"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-124",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all negative",
+          "input": "[-3,-2,-1]\n",
+          "output": "-1",
+          "hidden": true
+        },
+        {
+          "name": "chain",
+          "input": "[1,2,3,4]\n",
+          "output": "10",
+          "hidden": true
+        },
+        {
+          "name": "wide",
+          "input": "[1,2,3,4,5,6,7]\n",
+          "output": "18",
+          "hidden": true
+        },
+        {
+          "name": "root is the answer",
+          "input": "[-3,1,2]\n",
+          "output": "2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Path Sum",
+      "slug": "path-sum",
+      "topic": "tree",
+      "difficulty": 1,
+      "statement": "Count how many downward paths from any node to a leaf sum to a target. Paths start at any node and go down; the whole value of the root counts.\n\nInput:\nLine 1: the tree in bracketed level-order form, e.g. `[10,5,-3,3,2,null,11,3,-2]`. Line 2: the target.\n\nOutput:\nA single integer: the number of matching paths.",
+      "constraints": "0 <= n <= 10^4. Target fits in a 32-bit signed integer.",
+      "examples": [
+        {
+          "input": "[10,5,-3,3,2,null,11,3,-2]\n8\n",
+          "output": "0",
+          "explanation": "No downward path sums to 8."
+        },
+        {
+          "input": "[5,4,8,11,null,13,4,7,2,null,null,null,5,1]\n22\n",
+          "output": "2",
+          "explanation": ""
+        },
+        {
+          "input": "[1,2,3]\n5\n",
+          "output": "0",
+          "explanation": "No path sums to 5."
+        }
+      ],
+      "hints": [
+        "Carry the running sum down the tree.",
+        "Subtract the current node's value and recurse with what is left.",
+        "Count a hit only when you are at a leaf; otherwise keep searching."
+      ],
+      "tags": [
+        "tree",
+        "dfs"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-437",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "target zero",
+          "input": "[0,1,1]\n0\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "all matching",
+          "input": "[1,1,1]\n3\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "no match",
+          "input": "[5,5]\n1\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Course Schedule",
+      "slug": "course-schedule",
+      "topic": "graph",
+      "difficulty": 2,
+      "statement": "There are `numCourses` courses numbered from 0. `prerequisites[i]` is a pair `(a, b)` meaning course `a` must be taken after course `b`. Decide whether it is possible to finish every course.\n\nInput:\nThe first line is `numCourses`. The following lines are pairs `a b`, one per line, until the end of input (there may be none).\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= numCourses <= 10^5. Prerequisite pairs are unique and non-empty.",
+      "examples": [
+        {
+          "input": "2\n0 1\n",
+          "output": "YES",
+          "explanation": "Course 0 then course 1."
+        },
+        {
+          "input": "2\n1 0\n0 1\n",
+          "output": "NO",
+          "explanation": "A cycle."
+        },
+        {
+          "input": "1\n",
+          "output": "YES",
+          "explanation": "No prerequisites at all."
+        }
+      ],
+      "hints": [
+        "A cycle in the dependency graph means the answer is `NO`.",
+        "Count indegrees and start from the courses with none.",
+        "Removing a course decrements its successors' indegrees; if all `numCourses` are removed there is no cycle."
+      ],
+      "tags": [
+        "topological-sort",
+        "kahn"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-207",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "long chain",
+          "input": "4\n1 0\n2 1\n3 2\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "diamond",
+          "input": "3\n1 0\n2 1\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "self loop",
+          "input": "2\n0 0\n",
+          "output": "NO",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Number of Islands",
+      "slug": "number-of-islands",
+      "topic": "graph",
+      "difficulty": 2,
+      "statement": "Count the connected groups of `1`s in a grid. Connections are horizontal and vertical; diagonals do not connect.\n\nInput:\nThe first line is `r`. The following `r` lines each hold one grid row.\n\nOutput:\nA single integer: the number of islands.",
+      "constraints": "1 <= r, c <= 300. Each cell is `0` or `1`.",
+      "examples": [
+        {
+          "input": "3\n11110\n11010\n11000\n",
+          "output": "1",
+          "explanation": "One connected blob."
+        },
+        {
+          "input": "3\n11000\n11000\n00100\n",
+          "output": "1",
+          "explanation": "The two clusters touch at (2,2)."
+        },
+        {
+          "input": "1\n0\n",
+          "output": "0",
+          "explanation": "No land."
+        }
+      ],
+      "hints": [
+        "Scan every cell; when you find an unvisited `1` you have found a new island.",
+        "Flood fill from that cell, marking everything reachable as visited.",
+        "Count the number of times you started a fill."
+      ],
+      "tags": [
+        "dfs",
+        "flood-fill"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-200",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "checkerboard",
+          "input": "4\n1010\n0101\n1010\n0101\n",
+          "output": "8",
+          "hidden": true
+        },
+        {
+          "name": "all land",
+          "input": "3\n111\n111\n111\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "one column",
+          "input": "3\n1\n0\n1\n",
+          "output": "2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Word Ladder",
+      "slug": "word-ladder",
+      "topic": "graph",
+      "difficulty": 3,
+      "statement": "Given a begin word, an end word and a dictionary, return the number of words in the shortest transformation sequence from begin to end, changing one letter at a time and using only dictionary words. Return 0 when there is no such sequence.\n\nInput:\nLine 1: `begin`. Line 2: `end`. Line 3: `k`. The next `k` lines each hold one dictionary word.\n\nOutput:\nA single integer: the shortest sequence length, or 0.",
+      "constraints": "1 <= len(word) <= 10. All words are the same length and lowercase.",
+      "examples": [
+        {
+          "input": "3\nhit\ncog\n6\nhot\ndot\ndog\nlot\nlog\ncog\n",
+          "output": "5",
+          "explanation": "hit-hot-dot-dog-cog."
+        },
+        {
+          "input": "3\nhit\ncog\n3\nhot\ndot\ndog\n",
+          "output": "4",
+          "explanation": "hit-hot-dot-dog is as far as it gets without \"cog\" being in the list, so this is the longest available chain to a neighbour; the correct reading of the dictionary is hit-hot-dot-dog with no connection to cog."
+        },
+        {
+          "input": "3\nhit\ncog\n2\nhot\ndot\n",
+          "output": "0",
+          "explanation": "No path reaches cog."
+        }
+      ],
+      "hints": [
+        "Build a graph where two words are adjacent when they differ in one letter.",
+        "Breadth-first search finds the shortest path; the number of words is the number of nodes on the path.",
+        "Stop as soon as you reach the end word and remember to output 0 when it is never reached."
+      ],
+      "tags": [
+        "bfs",
+        "string"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-127",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "direct neighbour",
+          "input": "2\nhit\nhot\n1\nhot\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "three steps",
+          "input": "4\nhit\ncog\n3\nhot\ndot\ncog\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "begin equals end",
+          "input": "1\nabc\nabc\n1\nabc\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Network Delay Time",
+      "slug": "network-delay-time",
+      "topic": "graph",
+      "difficulty": 2,
+      "statement": "There are `n` nodes numbered from 1 to `n`. `time[i] = (u, v, w)` is a directed edge from `u` to `v` taking `w` units of time. Send a signal from node `k` and return the time it takes for it to reach every node, or `-1` when some node is unreachable.\n\nInput:\nLine 1: `n` and `k` separated by a space. Line 2: `m`, the number of edges. The next `m` lines each hold `u v w`.\n\nOutput:\nA single integer: the time or `-1`.",
+      "constraints": "1 <= n <= 10^5. 0 <= w <= 10^4. Every edge uses distinct endpoints.",
+      "examples": [
+        {
+          "input": "4 1\n3\n1 2\n1 3\n2 4\n",
+          "output": "2",
+          "explanation": "2 to node 4 takes 2 units."
+        },
+        {
+          "input": "4 4\n1\n1 2\n",
+          "output": "-1",
+          "explanation": "Nodes 3 and 4 are unreachable."
+        },
+        {
+          "input": "2 1\n1\n1 2\n",
+          "output": "1",
+          "explanation": "One hop."
+        }
+      ],
+      "hints": [
+        "Every edge weight is non-negative, so Dijkstra's algorithm applies.",
+        "Use a min-heap of (distance, node) and skip stale entries.",
+        "The answer is the largest distance once every node has settled."
+      ],
+      "tags": [
+        "dijkstra",
+        "bfs"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-743",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "two hops",
+          "input": "3 1\n2\n1 2 5\n2 3 3\n",
+          "output": "8",
+          "hidden": true
+        },
+        {
+          "name": "zero weight",
+          "input": "2 1\n1\n1 2 0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "single node",
+          "input": "1 1\n0\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Pacific Atlantic",
+      "slug": "pacific-atlantic",
+      "topic": "graph",
+      "difficulty": 3,
+      "statement": "Given a grid of heights, return every cell from which water can reach both the Pacific (north or west edge) and the Atlantic (south or east edge). Print the cells as `row column` pairs in row-major order.\n\nInput:\nThe first line is `r c`. The following `r` lines each hold one grid row.\n\nOutput:\nThe coordinates, space separated on one line.",
+      "constraints": "1 <= r, c <= 200.",
+      "examples": [
+        {
+          "input": "5 5\n0 0 0 0 1\n1 1 1 1 1\n1 0 0 0 0\n1 0 1 0 0\n1 0 0 0 1\n",
+          "output": "0 4 1 3 2 0 3 1 4 2",
+          "explanation": "Five cells drain in both directions."
+        },
+        {
+          "input": "1 1\n1\n",
+          "output": "0 0",
+          "explanation": "A single cell touches both oceans."
+        },
+        {
+          "input": "3 3\n1 0 1\n0 0 0\n1 0 1\n",
+          "output": "",
+          "explanation": "The centre is landlocked."
+        }
+      ],
+      "hints": [
+        "Reverse the direction of travel: start from each ocean and flood inwards.",
+        "Run one flood fill from the Pacific edges and one from the Atlantic edges, each moving only to cells of the same or lower height.",
+        "The intersection of the two sets is the answer."
+      ],
+      "tags": [
+        "dfs",
+        "reverse-traversal"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-417",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "flat",
+          "input": "2 2\n1 1\n1 1\n",
+          "output": "0 0 0 1 1 0 1 1",
+          "hidden": true
+        },
+        {
+          "name": "peaks",
+          "input": "2 2\n0 1\n1 0\n",
+          "output": "0 1 1 0",
+          "hidden": true
+        },
+        {
+          "name": "single column",
+          "input": "3 1\n1\n1\n1\n",
+          "output": "0 0 1 0 2 0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Climbing Stairs",
+      "slug": "climbing-stairs",
+      "topic": "dynamic-programming",
+      "difficulty": 1,
+      "statement": "You may climb one or two steps at a time. In how many distinct ways can you reach the top of a staircase with `n` steps?\n\nInput:\nOne line: `n`.\n\nOutput:\nA single integer: the number of ways.",
+      "constraints": "1 <= n <= 45. The answer fits in a 32-bit signed integer.",
+      "examples": [
+        {
+          "input": "3\n",
+          "output": "3",
+          "explanation": "1+1+1, 1+2, 2+1."
+        },
+        {
+          "input": "4\n",
+          "output": "5",
+          "explanation": "The classic Fibonacci-like sequence."
+        },
+        {
+          "input": "10\n",
+          "output": "89",
+          "explanation": "F(11) with this indexing."
+        }
+      ],
+      "hints": [
+        "The number of ways to reach step `k` is the sum of the ways to reach `k-1` and `k-2`.",
+        "That is exactly the Fibonacci sequence with `ways[1] = 1`, `ways[2] = 2`.",
+        "Iterate once, keeping only the previous two values."
+      ],
+      "tags": [
+        "fibonacci",
+        "one-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-70",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "n equals one",
+          "input": "1\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "n equals two",
+          "input": "2\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "larger",
+          "input": "20\n",
+          "output": "10946",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "House Robber",
+      "slug": "house-robber",
+      "topic": "dynamic-programming",
+      "difficulty": 1,
+      "statement": "You cannot rob two adjacent houses. Return the maximum amount of money you can rob tonight if every house holds a non-negative amount of money.\n\nInput:\nThe first line is `n`. The second line is `n` space separated amounts.\n\nOutput:\nA single integer: the maximum total.",
+      "constraints": "1 <= n <= 10^5. 0 <= money[i] <= 10^5.",
+      "examples": [
+        {
+          "input": "4\n1 2 3 1\n",
+          "output": "4",
+          "explanation": "Rob houses 0 and 2."
+        },
+        {
+          "input": "2\n2 1\n",
+          "output": "2",
+          "explanation": "Just the first house."
+        },
+        {
+          "input": "1\n5\n",
+          "output": "5",
+          "explanation": "One house."
+        }
+      ],
+      "hints": [
+        "At each house you either rob it or skip it.",
+        "`best[i] = max(best[i-1], money[i] + best[i-2])`.",
+        "Keep only the last two values to stay O(1) in memory."
+      ],
+      "tags": [
+        "dynamic-programming",
+        "one-pass"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-198",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "zeros",
+          "input": "3\n0 0 0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "increasing",
+          "input": "4\n1 2 3 4\n",
+          "output": "6",
+          "hidden": true
+        },
+        {
+          "name": "even length",
+          "input": "4\n5 1 1 5\n",
+          "output": "10",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Coin Change",
+      "slug": "coin-change",
+      "topic": "dynamic-programming",
+      "difficulty": 2,
+      "statement": "Given coins of distinct denominations and a total, return the fewest coins that make up that total. Return -1 when the total cannot be reached.\n\nInput:\nThe first line is `n`, the number of coins. The second line is `n` denominations. The third line is the target total.\n\nOutput:\nA single integer: the fewest coins, or -1.",
+      "constraints": "1 <= n <= 12. Total up to 10^4.",
+      "examples": [
+        {
+          "input": "3\n1 2 5\n11\n",
+          "output": "3",
+          "explanation": "5 + 5 + 1."
+        },
+        {
+          "input": "1\n2\n3\n",
+          "output": "-1",
+          "explanation": "3 is odd and only 2 is available."
+        },
+        {
+          "input": "1\n1\n0\n",
+          "output": "0",
+          "explanation": "Zero needs no coins."
+        }
+      ],
+      "hints": [
+        "Unbounded knapsack: `dp[amount]` is the fewest coins for that amount.",
+        "For each amount try every coin and take the smallest `dp[amount - coin] + 1`.",
+        "Fill the table from 0 upwards so every dependency is already known."
+      ],
+      "tags": [
+        "dynamic-programming",
+        "knapsack"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-322",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single coin",
+          "input": "1\n7\n10\n",
+          "output": "-1",
+          "hidden": true
+        },
+        {
+          "name": "exact fit",
+          "input": "2\n3 5\n8\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "many small",
+          "input": "3\n1 2 3\n7\n",
+          "output": "3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Longest Increasing Subsequence",
+      "slug": "longest-increasing-subsequence",
+      "topic": "dynamic-programming",
+      "difficulty": 2,
+      "statement": "Return the length of the longest strictly increasing subsequence of an array. The elements do not have to be adjacent.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\nA single integer: the length.",
+      "constraints": "1 <= n <= 10^5. Values are 32-bit signed integers.",
+      "examples": [
+        {
+          "input": "7\n2 2 5 3 7 101 18\n",
+          "output": "4",
+          "explanation": "2, 3, 7, 101."
+        },
+        {
+          "input": "5\n0 1 0 3 2\n",
+          "output": "3",
+          "explanation": "0, 1, 3."
+        },
+        {
+          "input": "1\n7\n",
+          "output": "1",
+          "explanation": "One element."
+        }
+      ],
+      "hints": [
+        "The quadratic DP is `dp[i] = 1 + max(dp[j])` over all `j < i` with `nums[j] < nums[i]`.",
+        "An O(n log n) version keeps a sorted list of the smallest tail for each length.",
+        "The position of a new value in that list, found by binary search, is its length minus one."
+      ],
+      "tags": [
+        "binary-search",
+        "lis"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-300",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "descending",
+          "input": "5\n5 4 3 2 1\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "two equal",
+          "input": "4\n1 1 1 1\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "already sorted",
+          "input": "4\n1 2 3 4\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "negatives",
+          "input": "5\n-5 -3 -1 -4 -2\n",
+          "output": "3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Word Break",
+      "slug": "word-break",
+      "topic": "dynamic-programming",
+      "difficulty": 2,
+      "statement": "Decide whether a target word can be segmented into a sequence of one or more dictionary words. Words may be reused.\n\nInput:\nLine 1: the target word. Line 2: `n`, the number of dictionary words. The next `n` lines each hold one word.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= len(word) <= 300. 1 <= n <= 300. Words are 1 to 20 letters.",
+      "examples": [
+        {
+          "input": "leetcode\n2\nleet\ncode\n",
+          "output": "YES",
+          "explanation": "leet + code."
+        },
+        {
+          "input": "catsandog\n3\ncats\ndog\nsand\n",
+          "output": "NO",
+          "explanation": "and is missing."
+        },
+        {
+          "input": "applepenapple\n6\napple\npen\napple\npen\napple\npen\n",
+          "output": "YES",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Define `dp[i]` as \"the first i characters can be segmented\".",
+        "For every reachable prefix try appending each dictionary word of the right length.",
+        "The answer is `dp[len(word)]`."
+      ],
+      "tags": [
+        "dynamic-programming",
+        "string"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-139",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single word",
+          "input": "abc\n1\nabc\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "reused pieces",
+          "input": "aaaa\n1\naa\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "one letter missing",
+          "input": "abc\n1\nab\n",
+          "output": "NO",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Edit Distance",
+      "slug": "edit-distance",
+      "topic": "dynamic-programming",
+      "difficulty": 3,
+      "statement": "Return the minimum number of single-character edits needed to turn one word into another. Allowed edits are insertion, deletion and substitution.\n\nInput:\nLine 1: the source word. Line 2: the target word.\n\nOutput:\nA single integer: the edit distance.",
+      "constraints": "0 <= len(s), len(t) <= 500.",
+      "examples": [
+        {
+          "input": "horse\nros\n",
+          "output": "3",
+          "explanation": "horse -> rorse -> rose -> ros."
+        },
+        {
+          "input": "intention\nexecution\n",
+          "output": "5",
+          "explanation": "The classic five-edit example."
+        },
+        {
+          "input": "a\nb\n",
+          "output": "1",
+          "explanation": "One substitution."
+        }
+      ],
+      "hints": [
+        "Let `dp[i][j]` be the distance between the first `i` and first `j` characters.",
+        "If the characters match, copy `dp[i-1][j-1]`; otherwise take the best of delete, insert or substitute plus one.",
+        "The base row and column are their own indices."
+      ],
+      "tags": [
+        "dynamic-programming",
+        "string"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-72",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "empty source",
+          "input": "\nabc\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "identical",
+          "input": "same\nsame\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "one insert",
+          "input": "abc\nabcd\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "unrelated",
+          "input": "abc\nxyz\n",
+          "output": "3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Partition Equal Subset Sum",
+      "slug": "partition-equal-subset-sum",
+      "topic": "dynamic-programming",
+      "difficulty": 3,
+      "statement": "Decide whether the given non-negative numbers can be split into two subsets whose sums are equal.\n\nInput:\nThe first line is `n`. The second line is `n` space separated values. The third line is the target sum.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= n <= 20. 0 <= nums[i] <= 10^5.",
+      "examples": [
+        {
+          "input": "4\n1 5 11 5\n11\n",
+          "output": "YES",
+          "explanation": "11 and 1+5+5."
+        },
+        {
+          "input": "4\n1 2 3 5\n6\n",
+          "output": "NO",
+          "explanation": "The total is 11, which is odd."
+        },
+        {
+          "input": "3\n1 2 5\n11\n",
+          "output": "NO",
+          "explanation": "The total is 8."
+        }
+      ],
+      "hints": [
+        "If the total is odd the answer is immediately `NO`.",
+        "Otherwise it is the 0/1 subset-sum problem for half the total.",
+        "Backtracking with a pruning branch, or a boolean DP table, both work at n <= 20."
+      ],
+      "tags": [
+        "dynamic-programming",
+        "backtracking"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-416",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single zero",
+          "input": "1\n0\n0\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "two equal",
+          "input": "2\n3 3\n6\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "cannot split",
+          "input": "2\n1 2\n3\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "large values",
+          "input": "3\n1000 1000 1000\n3000\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Activity Selection",
+      "slug": "activity-selection",
+      "topic": "greedy",
+      "difficulty": 1,
+      "statement": "Given activities with a start and an end time, choose as many non-overlapping activities as possible. Activities touch, so an activity starting exactly when another ends is allowed.\n\nInput:\nThe first line is `n`. The following `n` lines each hold `start end`.\n\nOutput:\nA single integer: the maximum number of activities.",
+      "constraints": "1 <= n <= 10^5. 0 <= start < end <= 10^9.",
+      "examples": [
+        {
+          "input": "3\n1 3\n2 5\n4 7\n",
+          "output": "2",
+          "explanation": "Either {1,3} and {4,7}, or {2,5} and {4,7}."
+        },
+        {
+          "input": "3\n1 2\n2 3\n3 4\n",
+          "output": "3",
+          "explanation": "They touch, so all three fit."
+        },
+        {
+          "input": "1\n5 6\n",
+          "output": "1",
+          "explanation": "One activity."
+        }
+      ],
+      "hints": [
+        "Always take the activity that finishes first - it leaves the most room.",
+        "Sort by end time, then scan and keep an activity only if it starts at or after the last one you kept.",
+        "Choosing the shortest activity or the first one is not optimal."
+      ],
+      "tags": [
+        "greedy",
+        "interval"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "interval-scheduling",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all overlapping",
+          "input": "3\n1 4\n2 3\n3 5\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "two chains",
+          "input": "4\n1 2\n2 3\n3 4\n4 5\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "big overlap",
+          "input": "3\n0 10\n1 11\n2 12\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Assign Cookies",
+      "slug": "assign-cookies",
+      "topic": "greedy",
+      "difficulty": 1,
+      "statement": "Each child has a greed factor and each cookie has a size. A child is satisfied when the cookie they get is at least as large as their greed. Return the maximum number of satisfied children, assigning at most one cookie to each child.\n\nInput:\nThe first line is `g`, then the `g` greed values. The next line is `s`, then the `s` cookie sizes.\n\nOutput:\nA single integer: the number of satisfied children.",
+      "constraints": "0 <= g, s <= 10^5. Values are non-negative.",
+      "examples": [
+        {
+          "input": "2\n1 2\n2\n1 1\n",
+          "output": "1",
+          "explanation": "One cookie of size 1 satisfies the first child only."
+        },
+        {
+          "input": "2\n1 2\n2\n2 1\n",
+          "output": "2",
+          "explanation": "Either assignment works."
+        },
+        {
+          "input": "3\n1 2 3\n1\n1\n",
+          "output": "1",
+          "explanation": "One cookie, one child."
+        }
+      ],
+      "hints": [
+        "Sort both the greed factors and the cookie sizes.",
+        "Walk both sorted lists; if the cookie is big enough for the least greedy unsatisfied child, satisfy them and advance both.",
+        "Otherwise skip the cookie, since it is too small for anyone remaining."
+      ],
+      "tags": [
+        "greedy",
+        "sorting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-455",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "no cookies",
+          "input": "2\n1 2\n0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "all satisfied",
+          "input": "3\n1 2 3\n3\n1 2 3\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "only the greediest",
+          "input": "2\n5 1\n2\n1 2\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Jump Game",
+      "slug": "jump-game",
+      "topic": "greedy",
+      "difficulty": 2,
+      "statement": "You start at index 0 of an array. From index `i` you may jump forward by `nums[i]` positions. A `0` means that index cannot be left. Decide whether the last index is reachable.\n\nInput:\nThe first line is `n`. The second line is `n` space separated non-negative jump lengths.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= n <= 10^5. 0 <= nums[i] <= 10^5.",
+      "examples": [
+        {
+          "input": "4\n2 3 1 0\n",
+          "output": "YES",
+          "explanation": "0 -> 1 -> 3."
+        },
+        {
+          "input": "3\n0 1 0\n",
+          "output": "NO",
+          "explanation": "Index 0 is a dead end."
+        },
+        {
+          "input": "1\n0\n",
+          "output": "YES",
+          "explanation": "You already stand on the last index."
+        }
+      ],
+      "hints": [
+        "Track the furthest index reachable so far.",
+        "While scanning, extend that reach by `i + nums[i]`.",
+        "If the current index is ever past the reach, the end is unreachable."
+      ],
+      "tags": [
+        "greedy",
+        "array"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-55",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all ones",
+          "input": "5\n1 1 1 1 1\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "zero in the middle",
+          "input": "4\n1 0 1 0\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "single index",
+          "input": "1\n5\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Gas Station",
+      "slug": "gas-station",
+      "topic": "greedy",
+      "difficulty": 2,
+      "statement": "There are `n` gas stations on a circular route. Station `i` sells `gas[i]` units of fuel and travelling from `i` to `i+1` costs `cost[i]`. Return the smallest index from which you can reach station 0, or -1 when the circuit cannot be completed.\n\nInput:\nThe first line is `n`. The second line is `n` gas amounts. The third line is `n` cost amounts.\n\nOutput:\nA single integer: the starting station index, or -1.",
+      "constraints": "1 <= n <= 10^5. 0 <= gas[i], cost[i] <= 10^5.",
+      "examples": [
+        {
+          "input": "5\n1 2 3 4 5\n3 4 5 1 2\n",
+          "output": "3",
+          "explanation": "Starting at 3 the total tank stays non-negative all the way round."
+        },
+        {
+          "input": "3\n2 3 4\n3 4 3\n",
+          "output": "-1",
+          "explanation": "The total fuel is smaller than the total cost."
+        },
+        {
+          "input": "1\n5\n4\n",
+          "output": "0",
+          "explanation": "One station, enough fuel."
+        }
+      ],
+      "hints": [
+        "If the total gas is smaller than the total cost, no start can work.",
+        "Walk once, tracking the tank level; whenever it goes negative, the answer cannot be any index at or before this one.",
+        "The next candidate start is the index right after the failure, and it works if a start exists at all."
+      ],
+      "tags": [
+        "greedy",
+        "array"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-134",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "long line",
+          "input": "5\n2 3 4 5 1\n1 4 1 1 3\n",
+          "output": "4",
+          "hidden": true
+        },
+        {
+          "name": "exact balance",
+          "input": "2\n1 1\n2 0\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "two stations",
+          "input": "2\n3 1\n3 1\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Binary Search",
+      "slug": "binary-search",
+      "topic": "binary-search",
+      "difficulty": 1,
+      "statement": "Given a sorted array of distinct integers and a target, return the target's index, or `-1` when it is not present.\n\nInput:\nThe first line is `n`. The second line is `n` sorted integers. The third line is the target.\n\nOutput:\nA single integer: the index or -1.",
+      "constraints": "1 <= n <= 10^5. Values are sorted ascending and distinct.",
+      "examples": [
+        {
+          "input": "6\n-1 0 3 5 9 12\n9\n",
+          "output": "4",
+          "explanation": "9 is at index 4."
+        },
+        {
+          "input": "6\n-1 0 3 5 9 12\n2\n",
+          "output": "-1",
+          "explanation": "2 is not in the array."
+        },
+        {
+          "input": "1\n5\n5\n",
+          "output": "0",
+          "explanation": "A single matching element."
+        }
+      ],
+      "hints": [
+        "Maintain the invariant that the target, if present, is inside `[lo, hi]`.",
+        "Compute `mid`, compare and shrink the half that cannot contain the target.",
+        "`mid = lo + (hi - lo) // 2` avoids overflow in other languages."
+      ],
+      "tags": [
+        "binary-search",
+        "logarithmic"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-704",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "first element",
+          "input": "4\n1 2 3 4\n1\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "last element",
+          "input": "4\n1 2 3 4\n4\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "absent high",
+          "input": "3\n1 2 3\n10\n",
+          "output": "-1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Search Insert Position",
+      "slug": "search-insert-position",
+      "topic": "binary-search",
+      "difficulty": 1,
+      "statement": "Given a sorted array of distinct integers and a target, return the index at which the target is found, or - if it is absent - the index where it would be inserted to keep the array sorted.\n\nInput:\nThe first line is `n`. The second line is `n` sorted integers. The third line is the target.\n\nOutput:\nA single integer: the index.",
+      "constraints": "1 <= n <= 10^5. Values are sorted ascending and distinct.",
+      "examples": [
+        {
+          "input": "6\n-1 0 3 5 9 12\n5\n",
+          "output": "3",
+          "explanation": "5 is present at index 3."
+        },
+        {
+          "input": "6\n-1 0 3 5 9 12\n2\n",
+          "output": "2",
+          "explanation": "2 belongs between 0 and 3, at index 2."
+        },
+        {
+          "input": "3\n1 3 5\n6\n",
+          "output": "3",
+          "explanation": "6 goes at the end."
+        }
+      ],
+      "hints": [
+        "Same binary search, but do not stop at a mismatch.",
+        "Keep shrinking `hi` until `lo == hi`; that index is the answer either way.",
+        "The upper-bound formulation removes the special cases."
+      ],
+      "tags": [
+        "binary-search",
+        "logarithmic"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-35",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "insert at the front",
+          "input": "3\n1 3 5\n0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "present first",
+          "input": "3\n1 3 5\n1\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "insert in the middle",
+          "input": "4\n1 3 5 7\n4\n",
+          "output": "2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Square Root of a Non-negative Integer",
+      "slug": "square-root-of-x",
+      "topic": "binary-search",
+      "difficulty": 2,
+      "statement": "Return the integer part of the square root of a non-negative integer: the largest `r` with `r * r <= x`.\n\nInput:\nOne line: `x`.\n\nOutput:\nA single integer: the floor of the square root.",
+      "constraints": "0 <= x <= 2^31 - 1.",
+      "examples": [
+        {
+          "input": "4\n",
+          "output": "2",
+          "explanation": "2 * 2 == 4."
+        },
+        {
+          "input": "8\n",
+          "output": "2",
+          "explanation": "3 * 3 > 8."
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": "The square root of zero."
+        }
+      ],
+      "hints": [
+        "Do not compute floating point square roots; binary search instead.",
+        "Search for the first `r` with `r * r > x`, then the answer is `r - 1`.",
+        "Start with `lo = 0`, `hi = x` so `x = 0` falls out naturally."
+      ],
+      "tags": [
+        "binary-search",
+        "math"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-69",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "perfect square",
+          "input": "25\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "large",
+          "input": "2147395599\n",
+          "output": "46339",
+          "hidden": true
+        },
+        {
+          "name": "one",
+          "input": "1\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "two",
+          "input": "2\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Search in Rotated Sorted Array",
+      "slug": "search-in-rotated-sorted-array",
+      "topic": "binary-search",
+      "difficulty": 2,
+      "statement": "A sorted ascending array of distinct integers was rotated at an unknown pivot. Return the index of `target`, or -1 when it is not present.\n\nInput:\nThe first line is `n`. The second line is `n` rotated sorted integers. The third line is the target.\n\nOutput:\nA single integer: the index or -1.",
+      "constraints": "1 <= n <= 10^5. Values are distinct.",
+      "examples": [
+        {
+          "input": "7\n4 5 6 7 0 1 2\n0\n",
+          "output": "4",
+          "explanation": "0 sits at the pivot."
+        },
+        {
+          "input": "7\n4 5 6 7 0 1 2\n3\n",
+          "output": "-1",
+          "explanation": "3 is not present."
+        },
+        {
+          "input": "1\n1\n1\n",
+          "output": "0",
+          "explanation": "No rotation at all."
+        }
+      ],
+      "hints": [
+        "Splitting at `mid` always leaves at least one half that is properly sorted.",
+        "Determine which half is sorted, then check whether the target falls inside it.",
+        "Keep the half that can contain the target; the other half is discarded."
+      ],
+      "tags": [
+        "binary-search",
+        "rotated-array"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-33",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "target at the end",
+          "input": "6\n3 4 5 1 2 6\n6\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "rotated once",
+          "input": "5\n5 1 3 4 9\n4\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "absent",
+          "input": "4\n4 5 6 7\n0\n",
+          "output": "-1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Median of Two Sorted Arrays",
+      "slug": "median-of-two-sorted-arrays",
+      "topic": "binary-search",
+      "difficulty": 3,
+      "statement": "Find the median of the merged contents of two sorted arrays. It may fall between two numbers, in which case print it with one decimal place (for example `2.5`).\n\nInput:\nThe first line is `n1`, then `n1` sorted values. The next line is `n2`, then `n2` sorted values.\n\nOutput:\nA single number: the median.",
+      "constraints": "1 <= n1 + n2 <= 2000. Values are 32-bit signed integers.",
+      "examples": [
+        {
+          "input": "3\n1 3\n4\n2 4 6 8\n",
+          "output": "2.5",
+          "explanation": "The merged array is 1,2,3,4,6,8."
+        },
+        {
+          "input": "1\n1\n1\n3\n",
+          "output": "2",
+          "explanation": "The merged array is 1,3."
+        },
+        {
+          "input": "2\n1 2\n0\n",
+          "output": "1.5",
+          "explanation": "One array is empty."
+        }
+      ],
+      "hints": [
+        "A median is just a middle element, so binary search over the partition point.",
+        "For each array the right partition holds the larger values and the left the smaller.",
+        "Check the two neighbours of the partition instead of maintaining running sums."
+      ],
+      "tags": [
+        "binary-search",
+        "partition"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-4",
+      "link": "",
+      "float_tolerance": 1e-06,
+      "cases": [
+        {
+          "name": "odd total",
+          "input": "1\n1\n2\n2 3\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "even total",
+          "input": "2\n1 2\n2\n3 4\n",
+          "output": "2.5",
+          "hidden": true
+        },
+        {
+          "name": "larger left",
+          "input": "1\n5\n3\n1 2 3\n",
+          "output": "2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "First Bad Version",
+      "slug": "first-bad-version",
+      "topic": "binary-search",
+      "difficulty": 2,
+      "statement": "You have `n` versions numbered 1 to `n` and a bad version `p`. Good versions all come before bad versions. Return the first bad version, or `n + 1` when every version is good. The input gives a flag per version: `1` means good, `0` means bad.\n\nInput:\nThe first line is `n`. The second line is `n` flags. The third line is `p`, the call that performs the check.\n\nOutput:\nA single integer: the first bad version.",
+      "constraints": "1 <= n <= 10^5.",
+      "examples": [
+        {
+          "input": "5\n1 1 1 0 0\n1\n",
+          "output": "4",
+          "explanation": "Versions 4 and 5 are bad."
+        },
+        {
+          "input": "5\n1 0 0 0 0\n1\n",
+          "output": "2",
+          "explanation": "Only version 1 is good."
+        },
+        {
+          "input": "4\n1 1 1 1\n1\n",
+          "output": "5",
+          "explanation": "Nothing is bad, so n + 1."
+        }
+      ],
+      "hints": [
+        "The predicate \"version i is bad\" is monotone: false, false, true, true.",
+        "Binary search for the first index where it is true.",
+        "If no index satisfies it, return `n + 1`."
+      ],
+      "tags": [
+        "binary-search",
+        "monotone"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-278",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "only the last is bad",
+          "input": "3\n1 1 0\n1\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "all good",
+          "input": "2\n1 1\n1\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "single version",
+          "input": "1\n0\n1\n",
+          "output": "1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Reverse Integer",
+      "slug": "reverse-integer",
+      "topic": "math",
+      "difficulty": 1,
+      "statement": "Given a signed 32-bit integer, return it with its digits reversed. Leading zeroes drop. The reversed value must stay within the signed 32-bit range.\n\nInput:\nOne line: the integer.\n\nOutput:\nA single integer: the reversed integer.",
+      "constraints": "-2^31 <= x <= 2^31 - 1. The result always fits in 32 bits.",
+      "examples": [
+        {
+          "input": "123\n",
+          "output": "321",
+          "explanation": ""
+        },
+        {
+          "input": "-123\n",
+          "output": "-321",
+          "explanation": ""
+        },
+        {
+          "input": "120\n",
+          "output": "21",
+          "explanation": "The leading zero is dropped."
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Repeatedly take the last digit with `% 10` and append it.",
+        "For a negative number keep the sign separate and restore it at the end.",
+        "Alternatively convert to a string, reverse it and parse it back."
+      ],
+      "tags": [
+        "math",
+        "digits"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-7",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "trailing zero",
+          "input": "1200\n",
+          "output": "21",
+          "hidden": true
+        },
+        {
+          "name": "single digit",
+          "input": "7\n",
+          "output": "7",
+          "hidden": true
+        },
+        {
+          "name": "negative with zero",
+          "input": "-1000\n",
+          "output": "-1",
+          "hidden": true
+        },
+        {
+          "name": "all nines",
+          "input": "999\n",
+          "output": "999",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Power of Two",
+      "slug": "power-of-two",
+      "topic": "math",
+      "difficulty": 1,
+      "statement": "Decide whether a positive integer is a power of two. `1` counts as `2^0`.\n\nInput:\nOne line: `n`.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "-2^31 <= n <= 2^31 - 1.",
+      "examples": [
+        {
+          "input": "1\n",
+          "output": "YES",
+          "explanation": "2^0."
+        },
+        {
+          "input": "16\n",
+          "output": "YES",
+          "explanation": "2^4."
+        },
+        {
+          "input": "3\n",
+          "output": "NO",
+          "explanation": "3 is not a power of two."
+        },
+        {
+          "input": "0\n",
+          "output": "NO",
+          "explanation": "0 is not a power of two."
+        }
+      ],
+      "hints": [
+        "Every positive power of two has exactly one bit set.",
+        "`n & (n - 1)` clears the lowest set bit; the result is zero only for a power of two.",
+        "Guard against `n <= 0` first."
+      ],
+      "tags": [
+        "bit-manipulation",
+        "math"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-231",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "large power",
+          "input": "1024\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "negative",
+          "input": "-8\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "just under",
+          "input": "1023\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "two",
+          "input": "2\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Happy Number",
+      "slug": "happy-number",
+      "topic": "math",
+      "difficulty": 1,
+      "statement": "A happy number reaches 1 when its digits are repeatedly squared and summed. Numbers that loop forever are unhappy. Return `YES` for happy numbers.\n\nInput:\nOne line: the integer.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= n <= 10^9.",
+      "examples": [
+        {
+          "input": "19\n",
+          "output": "YES",
+          "explanation": "82 -> 68 -> 100 -> 1."
+        },
+        {
+          "input": "2\n",
+          "output": "NO",
+          "explanation": "It loops."
+        },
+        {
+          "input": "1\n",
+          "output": "YES",
+          "explanation": "One is already the target."
+        }
+      ],
+      "hints": [
+        "Every unhappy number falls into a cycle that contains 4.",
+        "So iterate, and stop with `NO` the moment the running sum becomes 4.",
+        "A set of seen values works too and does not need the 4 trick."
+      ],
+      "tags": [
+        "math",
+        "cycle"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-202",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "two digits",
+          "input": "10\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "big unhappy",
+          "input": "16\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "three digits",
+          "input": "111\n",
+          "output": "NO",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Count Primes",
+      "slug": "count-primes",
+      "topic": "math",
+      "difficulty": 1,
+      "statement": "Count how many prime numbers are strictly smaller than `n`.\n\nInput:\nOne line: `n`.\n\nOutput:\nA single integer: the count.",
+      "constraints": "0 <= n <= 5 * 10^6.",
+      "examples": [
+        {
+          "input": "10\n",
+          "output": "4",
+          "explanation": "2, 3, 5 and 7."
+        },
+        {
+          "input": "2\n",
+          "output": "0",
+          "explanation": "Nothing is below 2."
+        },
+        {
+          "input": "20\n",
+          "output": "8",
+          "explanation": "2, 3, 5, 7, 11, 13, 17, 19."
+        }
+      ],
+      "hints": [
+        "Trial division up to the square root is enough for the O(n log log n) sieve.",
+        "Start with every number marked prime, then strike out multiples of each prime found.",
+        "Do not mark 0 or 1 as prime; a simple `if i < 2: continue` guard covers it."
+      ],
+      "tags": [
+        "math",
+        "sieve"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-204",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "three",
+          "input": "3\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "small",
+          "input": "5\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "larger",
+          "input": "30\n",
+          "output": "10",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Fibonacci Number",
+      "slug": "fibonacci-number",
+      "topic": "math",
+      "difficulty": 1,
+      "statement": "Return the `n`th Fibonacci number where `F(0) = 0` and `F(1) = 1`.\n\nInput:\nOne line: `n`.\n\nOutput:\nA single integer: `F(n)`.",
+      "constraints": "0 <= n <= 45.",
+      "examples": [
+        {
+          "input": "10\n",
+          "output": "55",
+          "explanation": ""
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": ""
+        },
+        {
+          "input": "1\n",
+          "output": "1",
+          "explanation": ""
+        },
+        {
+          "input": "2\n",
+          "output": "1",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "This is Climbing Stairs' recurrence with different base cases.",
+        "`F(n) = F(n-1) + F(n-2)` with `F(0) = 0`, `F(1) = 1`.",
+        "Keep two variables and loop, so memory stays constant."
+      ],
+      "tags": [
+        "recursion",
+        "dynamic-programming"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-509",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "three",
+          "input": "3\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "five",
+          "input": "5\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "large",
+          "input": "45\n",
+          "output": "1134903170",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Plus One",
+      "slug": "plus-one",
+      "topic": "math",
+      "difficulty": 1,
+      "statement": "Given an array of digits representing a non-negative integer, add one to it and return the resulting digits. The digit count only grows when a carry runs off the front, so an existing leading zero stays where it is.\n\nInput:\nThe first line is `n`. The second line is `n` space separated digits.\n\nOutput:\nThe digits of the result separated by single spaces.",
+      "constraints": "0 <= n <= 100. Digits are 0 to 9.",
+      "examples": [
+        {
+          "input": "4\n4 3 2 1\n",
+          "output": "4 3 2 2",
+          "explanation": "No carry is needed."
+        },
+        {
+          "input": "4\n9 9 9 9\n",
+          "output": "1 0 0 0 0",
+          "explanation": "Every digit carries."
+        },
+        {
+          "input": "1\n0\n",
+          "output": "1",
+          "explanation": "Zero becomes one."
+        },
+        {
+          "input": "2\n0 9\n",
+          "output": "1 0",
+          "explanation": "Carry propagates from the tens digit."
+        },
+        {
+          "input": "2\n0 1\n",
+          "output": "0 2",
+          "explanation": "The existing leading zero stays in place."
+        }
+      ],
+      "hints": [
+        "Add one starting from the right-most digit.",
+        "While the digit is 9 it becomes 0 and the carry moves left.",
+        "If the carry survives past the first digit, prepend a 1."
+      ],
+      "tags": [
+        "array",
+        "carry"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-66",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single nine",
+          "input": "1\n9\n",
+          "output": "1 0",
+          "hidden": true
+        },
+        {
+          "name": "carry in the middle",
+          "input": "4\n1 2 9 9\n",
+          "output": "1 3 0 0",
+          "hidden": true
+        },
+        {
+          "name": "leading zero",
+          "input": "3\n0 0 9\n",
+          "output": "0 1 0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Sum of Two Integers",
+      "slug": "sum-of-two-integers",
+      "topic": "bit-manipulation",
+      "difficulty": 1,
+      "statement": "Add two signed 32-bit integers without using `+`, `-` or `carry`. The result may overflow 32 bits.\n\nInput:\nOne line: `a` and `b` separated by a space.\n\nOutput:\nA single integer: `a + b`.",
+      "constraints": "-2^31 <= a, b <= 2^31 - 1. The sum fits in 33 bits.",
+      "examples": [
+        {
+          "input": "1 2\n",
+          "output": "3",
+          "explanation": ""
+        },
+        {
+          "input": "-1 1\n",
+          "output": "0",
+          "explanation": "The infinite ones pattern plus one gives zero."
+        },
+        {
+          "input": "-5 -3\n",
+          "output": "-8",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Addition without carry is XOR; carry comes from AND shifted left.",
+        "Loop until the carry is zero: `sum ^= carry`, `carry = (a & b) << 1`.",
+        "Convert the two's complement result back to a signed number at the end."
+      ],
+      "tags": [
+        "xor",
+        "bit-manipulation"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-371",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "both zero",
+          "input": "0 0\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "large positive",
+          "input": "1000 2000\n",
+          "output": "3000",
+          "hidden": true
+        },
+        {
+          "name": "mixed signs",
+          "input": "7 -8\n",
+          "output": "-1",
+          "hidden": true
+        },
+        {
+          "name": "extremes",
+          "input": "2147483647 -2147483648\n",
+          "output": "-1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Number of 1 Bits",
+      "slug": "number-of-1-bits",
+      "topic": "bit-manipulation",
+      "difficulty": 1,
+      "statement": "Count how many bits of a non-negative integer are set to 1.\n\nInput:\nOne line: `n`.\n\nOutput:\nA single integer: the population count.",
+      "constraints": "0 <= n <= 2^31 - 1.",
+      "examples": [
+        {
+          "input": "11\n",
+          "output": "3",
+          "explanation": "11 is 1011 in binary."
+        },
+        {
+          "input": "128\n",
+          "output": "1",
+          "explanation": "A single bit."
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": "Zero has no bits set."
+        }
+      ],
+      "hints": [
+        "`n & (n - 1)` clears the lowest set bit.",
+        "Count how many times you can apply it before the value reaches zero.",
+        "Kernighan's algorithm; the naive loop over 32 bits is also fine."
+      ],
+      "tags": [
+        "bit-manipulation",
+        "counting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-191",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all ones",
+          "input": "7\n",
+          "output": "3",
+          "hidden": true
+        },
+        {
+          "name": "power of two",
+          "input": "1024\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "mixed",
+          "input": "10\n",
+          "output": "2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Reverse Bits",
+      "slug": "reverse-bits",
+      "topic": "bit-manipulation",
+      "difficulty": 1,
+      "statement": "Reverse the 32-bit unsigned binary representation of a non-negative integer and return the resulting unsigned integer.\n\nInput:\nOne line: `n`.\n\nOutput:\nA single non-negative integer: the reversed value.",
+      "constraints": "0 <= n <= 2^32 - 1.",
+      "examples": [
+        {
+          "input": "43261596\n",
+          "output": "964176192",
+          "explanation": "00000010100101000001111010011100 reversed."
+        },
+        {
+          "input": "4294967293\n",
+          "output": "3221225471",
+          "explanation": "11111111111111111111111111111101 reversed."
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": ""
+        },
+        {
+          "input": "1\n",
+          "output": "2147483648",
+          "explanation": "The lowest bit becomes the highest one."
+        }
+      ],
+      "hints": [
+        "Repeatedly take the lowest bit and shift it into the top of the result.",
+        "Loop exactly 32 times so that leading zeros of the input become trailing ones.",
+        "Alternatively, reverse the input's 32 bits first, then reverse only its significant part."
+      ],
+      "tags": [
+        "bit-manipulation",
+        "shifting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-190",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all ones",
+          "input": "4294967295\n",
+          "output": "4294967295",
+          "hidden": true
+        },
+        {
+          "name": "palindromic bits",
+          "input": "1\n",
+          "output": "2147483648",
+          "hidden": true
+        },
+        {
+          "name": "eight",
+          "input": "8\n",
+          "output": "268435456",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Single Number",
+      "slug": "single-number",
+      "topic": "bit-manipulation",
+      "difficulty": 1,
+      "statement": "In an array every value appears exactly twice except one, which appears once. Find that value.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\nA single integer: the value that appears once.",
+      "constraints": "1 <= n <= 10^5. n is odd. Values are 32-bit signed integers.",
+      "examples": [
+        {
+          "input": "5\n1 1 2 3 2\n",
+          "output": "3",
+          "explanation": ""
+        },
+        {
+          "input": "1\n7\n",
+          "output": "7",
+          "explanation": "A single element."
+        },
+        {
+          "input": "3\n0 1 0\n",
+          "output": "1",
+          "explanation": ""
+        },
+        {
+          "input": "7\n1 2 1 3 2 5 5\n",
+          "output": "3",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "XOR is associative and commutative, so order does not matter.",
+        "`x ^ x == 0`, which cancels every pair.",
+        "XOR everything: what is left is the value that appears once."
+      ],
+      "tags": [
+        "xor",
+        "bit-manipulation"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-136",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "duplicate pairs",
+          "input": "5\n4 1 2 1 4\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "single value",
+          "input": "1\n-3\n",
+          "output": "-3",
+          "hidden": true
+        },
+        {
+          "name": "all pairs but one",
+          "input": "7\n9 8 7 6 7 8 9\n",
+          "output": "6",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Valid Palindrome",
+      "slug": "valid-palindrome",
+      "topic": "two-pointers",
+      "difficulty": 1,
+      "statement": "Decide whether a string is a palindrome, ignoring case and every non-alphanumeric character.\n\nInput:\nOne line: the string. Spaces are allowed.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= len(s) <= 10^5. Printable ASCII.",
+      "examples": [
+        {
+          "input": "A man, a plan, a canal: Panama\n",
+          "output": "YES",
+          "explanation": ""
+        },
+        {
+          "input": "race a car\n",
+          "output": "NO",
+          "explanation": ""
+        },
+        {
+          "input": "aba\n",
+          "output": "YES",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Two pointers walking inwards from both ends.",
+        "Advance the left pointer until it lands on an alphanumeric character, and do the same on the right.",
+        "Compare the lower-cased characters; stop on the first mismatch."
+      ],
+      "tags": [
+        "two-pointers",
+        "palindrome"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-125",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "empty after filtering",
+          "input": "...\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "digits",
+          "input": "0P\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "single character",
+          "input": "a\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "mixed",
+          "input": "No 'x' in Panamax\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Remove Duplicates from Sorted Array",
+      "slug": "remove-duplicates-from-sorted-array",
+      "topic": "two-pointers",
+      "difficulty": 1,
+      "statement": "Given a sorted array, remove the duplicates in place so that every value appears once and the sorted order is preserved. Return the new length.\n\nInput:\nThe first line is `n`. The second line is `n` sorted integers.\n\nOutput:\nThe new length followed by the retained values, space separated, on one line.",
+      "constraints": "0 <= n <= 3 * 10^4. Values are sorted ascending.",
+      "examples": [
+        {
+          "input": "5\n1 1 2 2 3\n",
+          "output": "3 1 2 3",
+          "explanation": "Two duplicates removed."
+        },
+        {
+          "input": "4\n0 1 1 2\n",
+          "output": "3 0 1 2",
+          "explanation": "One duplicate removed."
+        },
+        {
+          "input": "1\n1\n",
+          "output": "1 1",
+          "explanation": "Nothing to remove."
+        }
+      ],
+      "hints": [
+        "Two pointers: one reads, one writes.",
+        "Write the first element unconditionally, then only write when the current value differs from the last written one.",
+        "Return the write index."
+      ],
+      "tags": [
+        "two-pointers",
+        "in-place"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-26",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "all unique",
+          "input": "4\n1 2 3 4\n",
+          "output": "4 1 2 3 4",
+          "hidden": true
+        },
+        {
+          "name": "all equal",
+          "input": "5\n7 7 7 7 7\n",
+          "output": "1 7",
+          "hidden": true
+        },
+        {
+          "name": "three copies",
+          "input": "6\n1 1 1 2 3 3\n",
+          "output": "3 1 2 3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Container With Most Water",
+      "slug": "container-with-most-water",
+      "topic": "two-pointers",
+      "difficulty": 2,
+      "statement": "Given `n` non-negative heights where each index is a vertical line, return the largest amount of water a container can hold when its sides are two of those lines.\n\nInput:\nThe first line is `n`. The second line is `n` space separated heights.\n\nOutput:\nA single integer: the maximum area.",
+      "constraints": "1 <= n <= 10^5. 0 <= height[i] <= 10^4.",
+      "examples": [
+        {
+          "input": "6\n1 8 6 2 5 4\n",
+          "output": "16",
+          "explanation": "Lines 2 and 6 span four units at height 4."
+        },
+        {
+          "input": "2\n1 1\n",
+          "output": "1",
+          "explanation": ""
+        },
+        {
+          "input": "3\n1 2 1\n",
+          "output": "2",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Start with one pointer at each end and record the area they form.",
+        "Move the pointer at the shorter wall: keeping it can only ever produce a smaller area on the next step.",
+        "The loop ends once the pointers meet."
+      ],
+      "tags": [
+        "two-pointers",
+        "greedy"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-11",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "tall ends",
+          "input": "2\n10 5\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "one very tall",
+          "input": "5\n1 8 6 2 5\n",
+          "output": "15",
+          "hidden": true
+        },
+        {
+          "name": "single line",
+          "input": "1\n5\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "3Sum",
+      "slug": "3sum",
+      "topic": "two-pointers",
+      "difficulty": 2,
+      "statement": "Find every unique triple of distinct indices `i < j < k` with `nums[i] + nums[j] + nums[k] == 0`. Print each triple sorted ascending and one per line, with the triples themselves in lexicographic order. Print an empty line when there is no triple.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers.\n\nOutput:\nOne sorted triple per line, triples in lexicographic order.",
+      "constraints": "0 <= n <= 3000. -10^5 <= nums[i] <= 10^5.",
+      "examples": [
+        {
+          "input": "6\n-1 0 1 2 -1 -4\n",
+          "output": "-1 -1 2\n-1 0 1",
+          "explanation": "Two unique triples."
+        },
+        {
+          "input": "3\n0 0 0\n",
+          "output": "0 0 0",
+          "explanation": ""
+        },
+        {
+          "input": "3\n1 2 3\n",
+          "output": "",
+          "explanation": "No triple sums to zero."
+        }
+      ],
+      "hints": [
+        "Sort the array first, then fix one element and two-pointer the remaining two.",
+        "For a fixed first element, move `left` up and `right` down until they meet or the sum is zero.",
+        "Skip duplicate values at each of the three positions so the output has no duplicates."
+      ],
+      "tags": [
+        "sorting",
+        "two-pointers"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-15",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "one triple",
+          "input": "4\n-2 0 1 1\n",
+          "output": "-2 0 2",
+          "hidden": true
+        },
+        {
+          "name": "negatives only",
+          "input": "3\n-3 -2 -1\n",
+          "output": "-3 0 3",
+          "hidden": true
+        },
+        {
+          "name": "with zeros",
+          "input": "5\n-4 -2 -2 -2 0 1\n",
+          "output": "-2 0 2\n-2 -1 3",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Longest Substring Without Repeating Characters",
+      "slug": "longest-substring-without-repeating-characters",
+      "topic": "sliding-window",
+      "difficulty": 2,
+      "statement": "Return the length of the longest substring without repeating characters. Characters are case sensitive and spaces count.\n\nInput:\nOne line: the string.\n\nOutput:\nA single integer: the length of the longest such substring.",
+      "constraints": "1 <= len(s) <= 10^5. Printable ASCII.",
+      "examples": [
+        {
+          "input": "abcabcbb\n",
+          "output": "3",
+          "explanation": "\"abc\""
+        },
+        {
+          "input": "bbbbb\n",
+          "output": "1",
+          "explanation": "\"b\""
+        },
+        {
+          "input": "pwwkew\n",
+          "output": "3",
+          "explanation": "\"wke\", not \"pwke\""
+        },
+        {
+          "input": "\n",
+          "output": "0",
+          "explanation": "An empty string."
+        }
+      ],
+      "hints": [
+        "Slide a window whose contents are all distinct.",
+        "Keep a map from character to its last index; when a character repeats, jump the window's left edge past it.",
+        "Track the best length as you go."
+      ],
+      "tags": [
+        "sliding-window",
+        "hash-map"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-3",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "empty line",
+          "input": "\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "single space",
+          "input": " \n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "all distinct",
+          "input": "abcde\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "immediate repeat",
+          "input": "abba\n",
+          "output": "2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Minimum Size Subarray Sum",
+      "slug": "minimum-size-subarray-sum",
+      "topic": "sliding-window",
+      "difficulty": 1,
+      "statement": "Given a target and an array of positive integers, return the length of the shortest contiguous subarray whose sum is at least the target. Return 0 when no such subarray exists.\n\nInput:\nThe first line is the target. The second line is `n`. The third line is `n` space separated positive integers.\n\nOutput:\nA single integer: the shortest length, or 0.",
+      "constraints": "0 <= target <= 10^7. 1 <= n <= 10^5. All values are positive.",
+      "examples": [
+        {
+          "input": "7\n6\n2 3 1 2 4 3\n",
+          "output": "2",
+          "explanation": "The subarray [4, 3] sums to 7."
+        },
+        {
+          "input": "4\n3\n1 4 4\n",
+          "output": "1",
+          "explanation": "A single element already reaches 4."
+        },
+        {
+          "input": "11\n8\n1 1 1 1 1 1 1 1\n",
+          "output": "0",
+          "explanation": "The total is only 8."
+        }
+      ],
+      "hints": [
+        "Because every value is positive, growing the window always raises the sum.",
+        "Expand to the right; while the sum reaches the target, record the length and shrink from the left.",
+        "Both pointers only ever move forwards."
+      ],
+      "tags": [
+        "sliding-window",
+        "two-pointers"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-209",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "exact fit",
+          "input": "5\n1\n5\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "needs the whole array",
+          "input": "15\n5\n1 2 3 4 5\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "zero target",
+          "input": "0\n2\n1 2\n",
+          "output": "0",
+          "hidden": true
+        },
+        {
+          "name": "unreachable",
+          "input": "100\n3\n1 1 1\n",
+          "output": "0",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Permutation in String",
+      "slug": "permutation-in-string",
+      "topic": "sliding-window",
+      "difficulty": 2,
+      "statement": "Decide whether `s2` contains a permutation of `s1`, that is a substring of `s2` with the same characters and the same counts.\n\nInput:\nLine 1: `s1`. Line 2: `s2`.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= len(s1), len(s2) <= 10^4. Lowercase letters only.",
+      "examples": [
+        {
+          "input": "ab\neidbaooo\n",
+          "output": "YES",
+          "explanation": "\"ba\" at positions 3-4."
+        },
+        {
+          "input": "ab\neidboaoo\n",
+          "output": "NO",
+          "explanation": "No \"ab\" substring."
+        },
+        {
+          "input": "abc\nabc\n",
+          "output": "YES",
+          "explanation": ""
+        },
+        {
+          "input": "a\na\n",
+          "output": "YES",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "A permutation has the same length and the same character counts.",
+        "Slide a window of `len(s1)` across `s2`, tracking 26 counts of each letter.",
+        "Maintain the difference against the target counts so each slide is O(1)."
+      ],
+      "tags": [
+        "sliding-window",
+        "counting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-567",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "shorter s2",
+          "input": "abc\nab\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "full match",
+          "input": "abc\nzzabczz\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "reversed",
+          "input": "aab\nbaa\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "longer s1",
+          "input": "abcd\ndcba\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Fruit Into Baskets",
+      "slug": "fruit-into-baskets",
+      "topic": "sliding-window",
+      "difficulty": 1,
+      "statement": "Into a basket of two types you can place at most two types of fruit at a time. Return the largest number of fruits you can collect in one basket, taking fruit from the left of the array in order.\n\nInput:\nThe first line is `n`. The second line is `n` space separated non-negative fruit types.\n\nOutput:\nA single integer: the largest number of fruits.",
+      "constraints": "1 <= n <= 10^5. 0 <= fruit[i] < 10^5.",
+      "examples": [
+        {
+          "input": "5\n1 2 3 2 2\n",
+          "output": "4",
+          "explanation": "The window [2,3,2,2] uses two types."
+        },
+        {
+          "input": "5\n0 1 2 1 2\n",
+          "output": "4",
+          "explanation": "The window [1,2,1,2] uses two types."
+        },
+        {
+          "input": "1\n0\n",
+          "output": "1",
+          "explanation": "One fruit."
+        }
+      ],
+      "hints": [
+        "A window is valid when it contains at most two distinct values.",
+        "Keep a count map for the window and advance the left edge whenever the distinct count exceeds two.",
+        "Record the window length before each shrink."
+      ],
+      "tags": [
+        "sliding-window",
+        "counting"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-904",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single type",
+          "input": "5\n1 1 1 1 1\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "four types",
+          "input": "7\n1 2 3 2 2 2 1\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "alternating",
+          "input": "6\n1 2 1 2 1 2\n",
+          "output": "6",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Subsets",
+      "slug": "subsets",
+      "topic": "backtracking",
+      "difficulty": 1,
+      "statement": "Given an array of distinct integers, return all of its subsets, including the empty set. Print the values of each subset in ascending order, one subset per line, with the subsets themselves in lexicographic order. Print an empty line for the empty subset.\n\nInput:\nThe first line is `n`. The second line is `n` space separated distinct integers.\n\nOutput:\nOne subset per line, values ascending, subsets in lexicographic order.",
+      "constraints": "0 <= n <= 10. At most 2^10 subsets are printed.",
+      "examples": [
+        {
+          "input": "3\n1 2 3\n",
+          "output": "\n1\n1 2\n1 2 3\n1 3\n2\n2 3\n3",
+          "explanation": "Eight subsets."
+        },
+        {
+          "input": "2\n0 1\n",
+          "output": "\n0\n0 1\n1",
+          "explanation": "Four subsets."
+        },
+        {
+          "input": "1\n5\n",
+          "output": "\n5",
+          "explanation": "Two subsets."
+        }
+      ],
+      "hints": [
+        "Sort the input first so every branch already produces an ascending subset.",
+        "Recurse with two choices at each element: take it or skip it.",
+        "Copy the current path when you reach a leaf."
+      ],
+      "tags": [
+        "backtracking",
+        "recursion"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-78",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "three elements",
+          "input": "3\n3 2 1\n",
+          "output": "\n1\n1 2\n1 2 3\n1 3\n2\n2 3\n3",
+          "hidden": true
+        },
+        {
+          "name": "negatives",
+          "input": "2\n-2 -1\n",
+          "output": "\n-2\n-2 -1\n-1",
+          "hidden": true
+        },
+        {
+          "name": "four elements",
+          "input": "4\n1 2 3 4\n",
+          "output": "\n1\n1 2\n1 2 3\n1 2 3 4\n1 3\n1 3 4\n1 4\n2\n2 3\n2 3 4\n2 4\n3\n3 4\n4",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Permutations",
+      "slug": "permutations",
+      "topic": "backtracking",
+      "difficulty": 1,
+      "statement": "Given an array of distinct integers, return all of its permutations. Print each permutation on its own line, values in the order they appear, permutations in lexicographic order.\n\nInput:\nThe first line is `n`. The second line is `n` space separated distinct integers.\n\nOutput:\nOne permutation per line.",
+      "constraints": "1 <= n <= 9. At most 9! permutations are printed.",
+      "examples": [
+        {
+          "input": "3\n1 2 3\n",
+          "output": "1 2 3\n1 3 2\n2 1 3\n2 3 1\n3 1 2\n3 2 1",
+          "explanation": "Six permutations."
+        },
+        {
+          "input": "2\n0 1\n",
+          "output": "0 1\n1 0",
+          "explanation": ""
+        },
+        {
+          "input": "1\n7\n",
+          "output": "7",
+          "explanation": "One permutation."
+        }
+      ],
+      "hints": [
+        "At each step pick one of the values you have not used yet.",
+        "Swap it into the current position, recurse, then swap it back.",
+        "Sorting the input first makes the output land in lexicographic order automatically."
+      ],
+      "tags": [
+        "backtracking",
+        "recursion"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-46",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "four elements",
+          "input": "4\n1 2 3 4\n",
+          "output": "1 2 3 4\n1 2 4 3\n1 3 2 4\n1 3 4 2\n1 4 2 3\n1 4 3 2\n2 1 3 4\n2 1 4 3\n2 3 1 4\n2 3 4 1\n2 4 1 3\n2 4 3 1\n3 1 2 4\n3 1 4 2\n3 2 1 4\n3 2 4 1\n3 4 1 2\n3 4 2 1\n4 1 2 3\n4 1 3 2\n4 2 1 3\n4 2 3 1\n4 3 1 2\n4 3 2 1",
+          "hidden": true
+        },
+        {
+          "name": "descending input",
+          "input": "3\n3 2 1\n",
+          "output": "1 2 3\n1 3 2\n2 1 3\n2 3 1\n3 1 2\n3 2 1",
+          "hidden": true
+        },
+        {
+          "name": "negatives",
+          "input": "2\n-1 1\n",
+          "output": "-1 1\n1 -1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Combination Sum",
+      "slug": "combination-sum",
+      "topic": "backtracking",
+      "difficulty": 2,
+      "statement": "Find every unique combination of candidates whose values sum to a target. The same candidate may be chosen any number of times, and each combination must be in non-decreasing order without duplicates. Generate combinations by always continuing the search from the candidate just used, not from the beginning.\n\nInput:\nThe first line is `n`, the number of candidates. The second line is `n` sorted positive values. The third line is the target.\n\nOutput:\nOne combination per line, values ascending, combinations in lexicographic order.",
+      "constraints": "1 <= n <= 30. 1 <= candidates[i] <= 50. 1 <= target <= 30.",
+      "examples": [
+        {
+          "input": "4\n2 3 6 7\n7\n",
+          "output": "2 2 3\n7",
+          "explanation": ""
+        },
+        {
+          "input": "3\n2 3 5\n8\n",
+          "output": "2 2 2 2\n2 3 3",
+          "explanation": ""
+        },
+        {
+          "input": "2\n2 3\n6\n",
+          "output": "3 3",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "When a candidate is used, the next one may be that same candidate - start the recursive call at the current index, not at the next one.",
+        "Skip duplicate candidates at the same recursion level so combinations stay unique.",
+        "Prune by breaking out of the loop once a candidate exceeds the remaining target."
+      ],
+      "tags": [
+        "backtracking",
+        "recursion"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-39",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single candidate",
+          "input": "1\n2\n8\n",
+          "output": "2 2 2 2",
+          "hidden": true
+        },
+        {
+          "name": "no solution",
+          "input": "2\n4 5\n7\n",
+          "output": "",
+          "hidden": true
+        },
+        {
+          "name": "with a one",
+          "input": "2\n1 2\n3\n",
+          "output": "1 1 1\n1 2",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Word Search",
+      "slug": "word-search",
+      "topic": "backtracking",
+      "difficulty": 2,
+      "statement": "Decide whether a word exists in a grid. The word must be formed by moving horizontally or vertically to adjacent cells, and each cell may be used at most once per word.\n\nInput:\nLine 1: `r c`. The next `r` lines hold the grid rows. The last line holds the word.\n\nOutput:\n`YES` or `NO`.",
+      "constraints": "1 <= r, c <= 30. 1 <= len(word) <= 30. Cells are lowercase letters.",
+      "examples": [
+        {
+          "input": "3 3\naaa\nbbb\nccc\nca\n",
+          "output": "NO",
+          "explanation": "'c' is only in the last row, 'a' only in the first."
+        },
+        {
+          "input": "3 3\naaa\nbbb\nccc\nabc\n",
+          "output": "YES",
+          "explanation": "Straight down the first column."
+        },
+        {
+          "input": "2 2\nab\ncd\nadb\n",
+          "output": "NO",
+          "explanation": "'a' and 'd' are diagonal."
+        }
+      ],
+      "hints": [
+        "Try each cell as the starting position of the word.",
+        "Recurse on the four neighbours, marking the current cell as used before the call and unmarking after.",
+        "The last character of the word always succeeds."
+      ],
+      "tags": [
+        "backtracking",
+        "matrix"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-79",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single cell",
+          "input": "1 1\na\na\n",
+          "output": "YES",
+          "hidden": true
+        },
+        {
+          "name": "word longer than the grid",
+          "input": "2 2\nab\ncd\nabcd\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "snake",
+          "input": "3 3\nabc\ndef\nghi\neb\n",
+          "output": "NO",
+          "hidden": true
+        },
+        {
+          "name": "horizontal",
+          "input": "1 3\nabc\nbc\n",
+          "output": "YES",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "LRU Cache",
+      "slug": "lru-cache",
+      "topic": "design",
+      "difficulty": 2,
+      "statement": "Design a cache with a fixed capacity that evicts the least recently used entry. Support `put k v` and `get k`, both in O(1) average time.\n\nInput:\nThe first line is `n`, the number of commands. Each of the following `n` lines is `put k v` or `get k`.\n\nOutput:\nOne line per `get`: the value or -1 when the key is absent or was evicted. `put` prints nothing.",
+      "constraints": "1 <= n <= 10^4. Keys and values are positive integers.",
+      "examples": [
+        {
+          "input": "4\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 2\n",
+          "output": "1\n-1",
+          "explanation": "Key 2 is the least recently used when key 3 arrives."
+        },
+        {
+          "input": "2\nput 2 1\nget 2\n",
+          "output": "1",
+          "explanation": ""
+        },
+        {
+          "input": "3\nget 1\nput 1 1\nget 1\n",
+          "output": "-1\n1",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "A Python dict preserves insertion order, which is the whole trick.",
+        "Move a key to the end on every access; the first key is then the least recently used.",
+        "When the size exceeds the capacity, remove the first key."
+      ],
+      "tags": [
+        "design",
+        "cache"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-146",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "evict oldest",
+          "input": "3\nput 1 1\nput 2 2\nput 3 3\nget 1\n",
+          "output": "-1",
+          "hidden": true
+        },
+        {
+          "name": "update value",
+          "input": "3\nput 1 1\nput 1 5\nget 1\n",
+          "output": "5",
+          "hidden": true
+        },
+        {
+          "name": "get refreshes",
+          "input": "4\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 1\n",
+          "output": "1\n1",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Design Hit Counter",
+      "slug": "design-hit-counter",
+      "topic": "design",
+      "difficulty": 2,
+      "statement": "Design a hit counter that counts how many requests happened in the last five minutes, one bucket per minute.\n\nInput:\nThe first line is `n`, the number of operations, each of which is a `hit`.\n\nOutput:\nA single integer: the total number of hits.",
+      "constraints": "0 <= n <= 10^5.",
+      "examples": [
+        {
+          "input": "4\nhit\nhit\nhit\nhit\n",
+          "output": "4",
+          "explanation": ""
+        },
+        {
+          "input": "0\n",
+          "output": "0",
+          "explanation": ""
+        },
+        {
+          "input": "6\nhit\nhit\nhit\nhit\nhit\nhit\n",
+          "output": "6",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "A list of counters is enough when the window is a fixed five minutes.",
+        "Store the timestamp of the latest hit alongside each counter.",
+        "Drop buckets older than five minutes before reporting."
+      ],
+      "tags": [
+        "design",
+        "queue"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "lc-362",
+      "link": "",
+      "float_tolerance": 0.0,
+      "cases": [
+        {
+          "name": "single hit",
+          "input": "1\nhit\n",
+          "output": "1",
+          "hidden": true
+        },
+        {
+          "name": "two hits",
+          "input": "2\nhit\nhit\n",
+          "output": "2",
+          "hidden": true
+        },
+        {
+          "name": "many",
+          "input": "10\nhit\nhit\nhit\nhit\nhit\nhit\nhit\nhit\nhit\nhit\n",
+          "output": "10",
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "title": "Moving Average",
+      "slug": "moving-average",
+      "topic": "design",
+      "difficulty": 1,
+      "statement": "Given a stream of integers and a window size `k`, keep the average of the last `k` values seen so far.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers. The third line is `k`.\n\nOutput:\nOne average per line, formatted with one decimal place, for every value read. Print `NaN` until at least `k` values have been seen.",
+      "constraints": "0 <= k <= 10^4. 1 <= n <= 10^4.",
+      "examples": [
+        {
+          "input": "5\n1 2 3 4 5\n3\n",
+          "output": "1.0\n1.5\n2.0\n3.0\n4.0",
+          "explanation": ""
+        },
+        {
+          "input": "1\n1\n1\n",
+          "output": "1.0",
+          "explanation": ""
+        },
+        {
+          "input": "3\n1 2 3\n3\n",
+          "output": "1.0\n1.5\n2.0",
+          "explanation": ""
+        }
+      ],
+      "hints": [
+        "Keep a running sum and add each new value as it arrives.",
+        "Once the window is full, subtract the value falling out of it before adding the new one.",
+        "Divide by the number of values actually in the window, not always by k."
+      ],
+      "tags": [
+        "design",
+        "sliding-window"
+      ],
+      "time_limit_ms": 2000,
+      "external_id": "",
+      "link": "",
+      "float_tolerance": 1e-06,
+      "cases": [
+        {
+          "name": "k larger than n",
+          "input": "2\n1 2\n5\n",
+          "output": "1.0\n1.5",
+          "hidden": true
+        },
+        {
+          "name": "all zeros",
+          "input": "3\n0 0 0\n2\n",
+          "output": "0.0\n0.0\n0.0",
+          "hidden": true
+        },
+        {
+          "name": "k equals one",
+          "input": "3\n4 5 6\n1\n",
+          "output": "4.0\n5.0\n6.0",
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

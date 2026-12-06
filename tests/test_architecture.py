@@ -118,12 +118,28 @@ class TestHeadless:
 
 class TestViews:
     def _view_files(self) -> list[Path]:
-        return sorted((SRC / "ecc" / "modules").glob("*/view.py"))
+        """Every view source: ``<id>/view.py``, or each file of a ``<id>/view/`` package.
+
+        Without the package form, splitting a large view into a package would
+        silently drop it out of every rule below.
+        """
+        modules = SRC / "ecc" / "modules"
+        return sorted([*modules.glob("*/view.py"), *modules.glob("*/view/*.py")])
 
     def test_every_view_imports_qt(self):
+        by_module: dict[str, bool] = {}
         for path in self._view_files():
+            module = path.parent.name if path.name == "view.py" else path.parent.parent.name
             targets = _top_level_imports(path)
-            assert any(t.startswith("PySide6") for t in targets), f"{path} imports no Qt"
+            by_module[module] = by_module.get(module, False) or any(
+                t.startswith("PySide6") for t in targets
+            )
+        assert by_module, "no view files found"
+        assert all(by_module.values()), f"views importing no Qt: {by_module}"
+
+    def test_view_packages_are_covered(self):
+        files = {str(p.relative_to(SRC)).replace("\\", "/") for p in self._view_files()}
+        assert any("/ide/view/" in f for f in files), "ide view package not scanned"
 
     def test_views_do_not_touch_the_database(self):
         offenders = []
@@ -134,7 +150,7 @@ class TestViews:
                 if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
                     ("sqlalchemy", "ecc.data.repositories")
                 ):
-                    offenders.append(f"{path.parent.name}: {node.module}")
+                    offenders.append(f"{path.relative_to(SRC)}: {node.module}")
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name.startswith(("sqlalchemy", "ecc.data.repositories")):

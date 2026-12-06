@@ -253,6 +253,7 @@ class TestMainWindow:
             first.mkdir()
             second.mkdir()
             workspace = loaded.get("workspace")
+            window._router_skipped = True  # the router gate has its own tests
             window._enter_folder(str(first))
             assert workspace.project_root == first.resolve()
             window._enter_folder(str(second))
@@ -265,6 +266,87 @@ class TestMainWindow:
 
             window._close_folder()
             assert workspace.project is None
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    @pytest.mark.parametrize(
+        ("outcome", "opens", "asks_again"),
+        [("connected", True, False), ("skipped", True, False), ("cancelled", False, True)],
+    )
+    def test_router_gate_before_a_folder_opens(
+        self, loaded, bus, qapp, tmp_path, monkeypatch, outcome, opens, asks_again
+    ):
+        """No router yet: ask first; the folder opens only if they connect or skip."""
+        import ecc.ui.window as window_module
+
+        shown: list[bool] = []
+
+        class FakeDialog:
+            def __init__(self, ai, parent=None, *, allow_skip=True):
+                self.outcome = outcome
+                self.ai = ai
+                shown.append(allow_skip)
+
+            def exec(self):
+                if outcome == "connected":  # the real dialog saves the router first
+                    monkeypatch.setattr(
+                        self.ai, "router_settings",
+                        lambda: {"configured": True, "required": True},
+                    )
+                return 0
+
+        monkeypatch.setattr(window_module, "RouterDialog", FakeDialog)
+        window = window_module.MainWindow(loaded, bus)
+        try:
+            folder = tmp_path / "work"
+            folder.mkdir()
+            window._enter_folder(str(folder))
+            assert shown == [True]
+            assert (loaded.get("workspace").project is not None) is opens
+
+            # Connected or skipped: not asked a second time.
+            window._enter_folder(str(folder))
+            assert len(shown) == (2 if asks_again else 1)
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_router_gate_is_silent_when_configured_or_not_required(
+        self, loaded, bus, qapp, tmp_path, monkeypatch
+    ):
+        import ecc.ui.window as window_module
+
+        monkeypatch.setattr(
+            window_module, "RouterDialog",
+            lambda *a, **k: pytest.fail("the dialog should not appear"),
+        )
+        window = window_module.MainWindow(loaded, bus)
+        ai = loaded.get("ai")
+        try:
+            folder = tmp_path / "work"
+            folder.mkdir()
+            monkeypatch.setattr(ai, "router_settings", lambda: {"configured": True, "required": True})
+            assert window._ensure_router() is True
+            monkeypatch.setattr(ai, "router_settings", lambda: {"configured": False, "required": False})
+            assert window._ensure_router() is True
+            window._enter_folder(str(folder))
+            assert loaded.get("workspace").project is not None
+        finally:
+            window.dispose()
+            window.deleteLater()
+
+    def test_tools_menu_has_the_router_entry(self, loaded, bus, qapp):
+        from ecc.core.command import commands
+        from ecc.ui.window import MainWindow
+
+        window = MainWindow(loaded, bus)
+        try:
+            tools = next(
+                a.menu() for a in window.menuBar().actions() if a.text().replace("&", "") == "Tools"
+            )
+            assert "AI router…" in [a.text() for a in tools.actions()]
+            assert commands.get("shell.ai_router") is not None
         finally:
             window.dispose()
             window.deleteLater()

@@ -27,6 +27,7 @@ _log = get_logger(__name__)
 
 #: credential key -> (label, env var hint) for the settings UI.
 CREDENTIALS: tuple[tuple[str, str, str], ...] = (
+    ("router_api_key", "AI router key", "ECC_SECRET_ROUTER_API_KEY"),
     ("openai_api_key", "OpenAI API key", "ECC_SECRET_OPENAI_API_KEY"),
     ("anthropic_api_key", "Anthropic API key", "ECC_SECRET_ANTHROPIC_API_KEY"),
     ("gemini_api_key", "Gemini API key", "ECC_SECRET_GEMINI_API_KEY"),

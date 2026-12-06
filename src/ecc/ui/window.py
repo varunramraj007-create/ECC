@@ -29,6 +29,7 @@ from ecc.core.qt import drop_subscriptions, make_action
 from ecc.modules import MODULES, SIDEBAR
 from ecc.ui.bottom import BottomPanel
 from ecc.ui.palette import CommandPalette
+from ecc.ui.router_dialog import CONNECTED, SKIPPED, RouterDialog
 from ecc.ui.shell import ShellWidget
 
 _log = get_logger(__name__)
@@ -48,6 +49,8 @@ class MainWindow(QMainWindow):
 
         self._failed: list[str] = []
         self._restore: dict[str, Any] = {}
+        #: Set when the user chose "Skip for now": do not ask again this session.
+        self._router_skipped = False
         self._load_modules()
 
         self.shell = ShellWidget(
@@ -269,6 +272,8 @@ class MainWindow(QMainWindow):
                 ))
 
         tools_menu = bar.addMenu("&Tools")
+        tools_menu.addAction(make_action("AI router…", self._configure_router, parent=self))
+        tools_menu.addSeparator()
         tools_menu.addAction(make_action("Back up database now", self._backup_now, parent=self))
         tools_menu.addAction(make_action("Database integrity check", self._integrity_check, parent=self))
         tools_menu.addAction(make_action("Re-scan external tools", self._rescan_tools, parent=self))
@@ -298,6 +303,10 @@ class MainWindow(QMainWindow):
             Command(
                 id="shell.close_folder", title="Close Folder", category="Projects",
                 handler=self._close_folder,
+            ),
+            Command(
+                id="shell.ai_router", title="AI router…", category="AI",
+                handler=self._configure_router,
             ),
             Command(
                 id="shell.new_project", title="New project…", category="Projects",
@@ -335,7 +344,7 @@ class MainWindow(QMainWindow):
 
     def _enter_folder(self, directory: str) -> None:
         workspace = self.container.get("workspace") if self.container else None
-        if workspace is None:
+        if workspace is None or not self._ensure_router():
             return
         try:
             project, created = workspace.open_folder(directory)
@@ -346,6 +355,40 @@ class MainWindow(QMainWindow):
         verb = "Opened" if not created else "Added and opened"
         self.statusBar().showMessage(f"{verb} {project.name}", 5000)
         self.shell.show_module("ide")
+
+    def _ensure_router(self) -> bool:
+        """The gate in front of every folder: the AI router must be set up first.
+
+        True when the folder may open: the router is configured, the setting
+        does not require it, the user skipped it this session, or the dialog
+        just connected it.  False when they cancelled.
+        """
+        ai = self.container.get("ai") if self.container else None
+        if ai is None or self._router_skipped:
+            return True
+        settings = ai.router_settings()
+        if settings["configured"] or not settings["required"]:
+            return True
+        return self._show_router_dialog(allow_skip=True)
+
+    def _show_router_dialog(self, *, allow_skip: bool) -> bool:
+        ai = self.container.get("ai") if self.container else None
+        if ai is None:
+            return True
+        dialog = RouterDialog(ai, self, allow_skip=allow_skip)
+        dialog.exec()
+        if dialog.outcome == SKIPPED:
+            self._router_skipped = True
+            self.statusBar().showMessage("AI router skipped - the assistant stays offline", 6000)
+            return True
+        if dialog.outcome == CONNECTED:
+            self.statusBar().showMessage("AI router connected", 5000)
+            return True
+        return False
+
+    def _configure_router(self) -> None:
+        """Tools > AI router: change the address or key at any time."""
+        self._show_router_dialog(allow_skip=False)
 
     def _fill_recent_menu(self) -> None:
         self.recent_menu.clear()

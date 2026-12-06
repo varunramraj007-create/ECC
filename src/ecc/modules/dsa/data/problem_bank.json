@@ -249,7 +249,7 @@
         {
           "input": "4\n2 4 1 7\n",
           "output": "6",
-          "explanation": "Buy at 2, sell at 7."
+          "explanation": "Buy at 1, sell at 7."
         }
       ],
       "hints": [
@@ -407,18 +407,18 @@
       "slug": "product-of-array-except-self",
       "topic": "arrays",
       "difficulty": 2,
-      "statement": "Given an integer array `nums`, return an array `answer` of the same length where `answer[i]` is the product of every element of `nums` except `nums[i]`. Division may not be used, and the answer must fit in a 32-bit signed integer.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers (none of them is zero except where noted).\n\nOutput:\n`n` integers separated by single spaces.",
+      "statement": "Given an integer array `nums`, return an array `answer` of the same length where `answer[i]` is the product of every element of `nums` except `nums[i]`. Division may not be used, and the answer must fit in a 32-bit signed integer.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers; zeros are allowed.\n\nOutput:\n`n` integers separated by single spaces.",
       "constraints": "2 <= n <= 10^5. -30 <= nums[i] <= 30. The intermediate products fit in 32 bits.",
       "examples": [
         {
           "input": "5\n1 2 3 4 5\n",
-          "output": "24 12 8 6 120",
-          "explanation": "Each element divides the total product of 120."
+          "output": "120 60 40 30 24",
+          "explanation": "The total product is 120: 120 / 1 = 120, 120 / 2 = 60, and so on."
         },
         {
           "input": "5\n-1 1 0 -3 3\n",
-          "output": "-54 27 9 0 0",
-          "explanation": "A zero in the array zeroes most answers."
+          "output": "0 0 9 0 0",
+          "explanation": "Every product but one includes the 0; the one that skips it is -1 * 1 * -3 * 3 = 9."
         },
         {
           "input": "3\n1 1 0\n",
@@ -802,7 +802,7 @@
         },
         {
           "name": "needle longer",
-          "input": "a\nabc\n",
+          "input": "abc\na\n",
           "output": "-1",
           "hidden": true
         }
@@ -877,7 +877,7 @@
         {
           "input": "aabcccccaaa\n",
           "output": "a2b1c5a3",
-          "explanation": "11 characters become 7."
+          "explanation": "11 characters become 8."
         },
         {
           "input": "abc\n",
@@ -886,8 +886,8 @@
         },
         {
           "input": "aabb\n",
-          "output": "a2b2",
-          "explanation": "Ties are compressed because it is not longer."
+          "output": "aabb",
+          "explanation": "a2b2 is not shorter than aabb, so the original string is kept."
         },
         {
           "input": "zzzzzzzzzzzzzzzzzzzz\n",
@@ -944,8 +944,8 @@
         },
         {
           "input": "ab\n",
-          "output": "NO",
-          "explanation": "Deleting either character leaves a single letter, not a match."
+          "output": "YES",
+          "explanation": "Deleting either character leaves a single letter, which is a palindrome."
         },
         {
           "input": "racecar\n",
@@ -955,7 +955,7 @@
         {
           "input": "abca\n",
           "output": "YES",
-          "explanation": "Delete the final 'a' to get \"abc\", which is not a palindrome - delete the 'b' to get \"aca\"."
+          "explanation": "Delete the 'b' to get \"aca\" (or the 'c' to get \"aba\")."
         }
       ],
       "hints": [
@@ -1186,13 +1186,13 @@
         },
         {
           "input": "3\n1 2 3\n3\n",
-          "output": "",
-          "explanation": "Every node is removed."
+          "output": "2 3",
+          "explanation": "The 3rd node from the end is the head, 1."
         },
         {
           "input": "2\n1 2\n1\n",
-          "output": "2",
-          "explanation": "The last node goes."
+          "output": "1",
+          "explanation": "k = 1 removes the last node, 2."
         }
       ],
       "hints": [
@@ -1239,18 +1239,18 @@
       "examples": [
         {
           "input": "3\n2 4 3\n3\n5 6 5\n",
-          "output": "9 0 7",
-          "explanation": "342 + 565 = 907."
+          "output": "7 0 9",
+          "explanation": "342 + 565 = 907, printed least significant digit first."
         },
         {
           "input": "1\n5\n1\n5\n",
-          "output": "1 0",
-          "explanation": "5 + 5 = 10."
+          "output": "0 1",
+          "explanation": "5 + 5 = 10, printed as 0 1."
         },
         {
           "input": "3\n9 9 9\n1\n1\n",
-          "output": "1 0 0 0",
-          "explanation": "999 + 1 = 1000."
+          "output": "0 0 0 1",
+          "explanation": "999 + 1 = 1000, printed as 0 0 0 1."
         }
       ],
       "hints": [
@@ -1270,13 +1270,13 @@
         {
           "name": "different lengths",
           "input": "2\n1 8\n2\n0 1\n",
-          "output": "9 1",
+          "output": "1 9",
           "hidden": true
         },
         {
           "name": "carry chain",
           "input": "2\n9 9\n2\n9 9\n",
-          "output": "1 9 8",
+          "output": "8 9 1",
           "hidden": true
         },
         {
@@ -1425,7 +1425,7 @@
         {
           "input": "8\n73 74 75 71 69 72 76 73\n",
           "output": "1 1 4 2 1 1 0 0",
-          "explanation": "The 71 waits two days for 76."
+          "explanation": "The 71 waits two days, for 72."
         },
         {
           "input": "4\n30 40 50 60\n",
@@ -1483,7 +1483,7 @@
         {
           "input": "8\n1 2 1 5 6 2 3 1\n",
           "output": "2 5 5 6 -1 3 -1 -1",
-          "explanation": "The last two have no greater element."
+          "explanation": "The 6, the 3 and the final 1 have nothing greater to their right."
         },
         {
           "input": "5\n5 4 3 2 1\n",
@@ -1593,18 +1593,18 @@
       "slug": "task-scheduler",
       "topic": "queue",
       "difficulty": 2,
-      "statement": "You are given a list of tasks, each a single character, and a cooldown `k`: two identical tasks must be at least `k` positions apart in the schedule. Return the length of the shortest valid schedule. Use the idles that are actually required; when there are none, do not pad the schedule.\n\nInput:\nThe first line is `k`, the cooldown. The second line is the task string.\n\nOutput:\nA single integer: the minimum schedule length.",
+      "statement": "You are given a list of tasks, each a single character, and a cooldown `k`: between two runs of the same task there must be at least `k` other slots, each holding a different task or an idle. Tasks may run in any order. Return the length of the shortest valid schedule. Use the idles that are actually required; when there are none, do not pad the schedule.\n\nInput:\nThe first line is `k`, the cooldown. The second line is the task string.\n\nOutput:\nA single integer: the minimum schedule length.",
       "constraints": "1 <= len(tasks) <= 10^4. k >= 0.",
       "examples": [
         {
           "input": "4\nAABBCD\n",
-          "output": "8",
-          "explanation": "Two frames of four slots each."
+          "output": "7",
+          "explanation": "A B C D idle A B: each repeat has four other slots before it."
         },
         {
           "input": "3\nAAABBC\n",
-          "output": "6",
-          "explanation": "No idles are needed here."
+          "output": "9",
+          "explanation": "A B C idle A B idle idle A: the three A's force the idles."
         },
         {
           "input": "0\nA\n",
@@ -1613,9 +1613,9 @@
         }
       ],
       "hints": [
-        "Only the most frequent tasks determine the number of frames.",
-        "Frames = ceil(total tasks / cooldown); if the most frequent count exceeds the frame count, the answer is maxFreq + (frames - 1) * cooldown.",
-        "Otherwise the answer is simply frames * cooldown."
+        "Only the most frequent task decides how many idles are forced.",
+        "With maxFreq copies of the most frequent task you need (maxFreq - 1) blocks of k + 1 slots, plus one final slot for each task that also occurs maxFreq times.",
+        "The answer is the larger of that count and the number of tasks: when there are enough other tasks to fill every gap, no idles are needed."
       ],
       "tags": [
         "greedy",
@@ -1635,7 +1635,7 @@
         {
           "name": "one task type",
           "input": "4\nAAAAAA\n",
-          "output": "24",
+          "output": "26",
           "hidden": true
         },
         {
@@ -1656,8 +1656,8 @@
       "examples": [
         {
           "input": "10\n2 1 3 4 6 3 5 4 6 9\n3\n",
-          "output": "3 3 5 5 6 7",
-          "explanation": "Eight windows of size three."
+          "output": "3 4 6 6 6 5 6 9",
+          "explanation": "Eight windows of size three; the first, 2 1 3, has maximum 3."
         },
         {
           "input": "4\n1 2 3 4\n2\n",
@@ -1924,7 +1924,7 @@
       "cases": [
         {
           "name": "two empty arrays",
-          "input": "2\n0\n0\n",
+          "input": "2\n0\n\n0\n\n",
           "output": "",
           "hidden": true
         },
@@ -1981,8 +1981,8 @@
       "float_tolerance": 0.0,
       "cases": [
         {
-          "name": "empty prefix",
-          "input": "2\ninsert a\nstartsWith \n",
+          "name": "prefix equals a word",
+          "input": "2\ninsert a\nstartsWith a\n",
           "output": "true",
           "hidden": true
         },
@@ -2011,7 +2011,7 @@
         {
           "input": "4 4\noaan\netae\nihkr\niflv\n4\noath\npea\neat\nrain\n",
           "output": "eat oath",
-          "explanation": "\"eat\" reads down and right; \"oath\" reads across and down."
+          "explanation": "\"oath\" goes right, then down twice; \"eat\" runs right to left along the second row."
         },
         {
           "input": "1 3\nabc\n2\nabc\nxyz\n",
@@ -2020,8 +2020,8 @@
         },
         {
           "input": "2 2\naa\naa\n1\naaa\n",
-          "output": "",
-          "explanation": "The word needs three cells."
+          "output": "aaa",
+          "explanation": "Four cells hold a, so a path through three of them spells aaa."
         }
       ],
       "hints": [
@@ -2046,14 +2046,14 @@
         },
         {
           "name": "diagonal only",
-          "input": "2 2\nab\ncd\n2\nbd\nac\n",
+          "input": "2 2\nab\ncd\n2\nbd\nad\n",
           "output": "bd",
           "hidden": true
         },
         {
           "name": "vertical word",
           "input": "3 1\na\nb\nc\n2\nabc\ncb\n",
-          "output": "abc",
+          "output": "abc cb",
           "hidden": true
         }
       ]
@@ -2143,7 +2143,7 @@
         {
           "input": "[1,null]\n",
           "output": "1",
-          "explanation": "A single child."
+          "explanation": "The trailing null is a missing child, so this is one node."
         }
       ],
       "hints": [
@@ -2308,7 +2308,7 @@
         },
         {
           "name": "right chain",
-          "input": "[-10,5,15,null,null,16,20]\n",
+          "input": "[-10,null,5,null,15,null,20]\n",
           "output": "YES",
           "hidden": true
         }
@@ -2453,7 +2453,7 @@
         {
           "input": "[3,5,1,6,2,4,7]\n5 1\n",
           "output": "3",
-          "explanation": "Both hang off the root's left subtree."
+          "explanation": "5 and 1 are the root's two children."
         },
         {
           "input": "[2,1,3]\n1 3\n",
@@ -2511,7 +2511,7 @@
       "slug": "binary-tree-maximum-path-sum",
       "topic": "tree",
       "difficulty": 3,
-      "statement": "A path in a binary tree may start at any node, go down through at most one child per node and end at any node - it does not have to start at the root. Return the maximum sum over all such paths. Nodes may hold negative values, so an empty path is not allowed.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[-10,9,20,null,null,15,7]`, where `null` is a missing child.\n\nOutput:\nA single integer: the maximum path sum.",
+      "statement": "A path is a sequence of nodes in which each pair of neighbours is joined by an edge and no node appears twice. It may start and end at any node and need not pass through the root; at its highest node it may join a left branch and a right branch. Return the maximum sum over all such paths. Nodes may hold negative values, so an empty path is not allowed.\n\nInput:\nThe tree as a bracketed level-order list, e.g. `[-10,9,20,null,null,15,7]`, where `null` is a missing child.\n\nOutput:\nA single integer: the maximum path sum.",
       "constraints": "1 <= n <= 3 * 10^4. -10^3 <= value <= 10^3.",
       "examples": [
         {
@@ -2575,13 +2575,13 @@
       "slug": "path-sum",
       "topic": "tree",
       "difficulty": 1,
-      "statement": "Count how many downward paths from any node to a leaf sum to a target. Paths start at any node and go down; the whole value of the root counts.\n\nInput:\nLine 1: the tree in bracketed level-order form, e.g. `[10,5,-3,3,2,null,11,3,-2]`. Line 2: the target.\n\nOutput:\nA single integer: the number of matching paths.",
+      "statement": "Count the root-to-leaf paths whose node values sum to a target. A path starts at the root and ends at a leaf, a node with no children. An empty tree has no paths.\n\nInput:\nLine 1: the tree in bracketed level-order form, e.g. `[10,5,-3,3,2,null,11,3,-2]`. Line 2: the target.\n\nOutput:\nA single integer: the number of matching paths.",
       "constraints": "0 <= n <= 10^4. Target fits in a 32-bit signed integer.",
       "examples": [
         {
           "input": "[10,5,-3,3,2,null,11,3,-2]\n8\n",
           "output": "0",
-          "explanation": "No downward path sums to 8."
+          "explanation": "The root-to-leaf sums are 21, 16, 17 and 18; none is 8."
         },
         {
           "input": "[5,4,8,11,null,13,4,7,2,null,null,null,5,1]\n22\n",
@@ -2610,13 +2610,13 @@
       "cases": [
         {
           "name": "target zero",
-          "input": "[0,1,1]\n0\n",
+          "input": "[0,1,0]\n0\n",
           "output": "1",
           "hidden": true
         },
         {
           "name": "all matching",
-          "input": "[1,1,1]\n3\n",
+          "input": "[1,1,1]\n2\n",
           "output": "2",
           "hidden": true
         },
@@ -2639,7 +2639,7 @@
         {
           "input": "2\n0 1\n",
           "output": "YES",
-          "explanation": "Course 0 then course 1."
+          "explanation": "Course 1, then course 0."
         },
         {
           "input": "2\n1 0\n0 1\n",
@@ -2701,8 +2701,8 @@
         },
         {
           "input": "3\n11000\n11000\n00100\n",
-          "output": "1",
-          "explanation": "The two clusters touch at (2,2)."
+          "output": "2",
+          "explanation": "The 2 x 2 block and the lone 1 at row 2, column 2 touch only diagonally."
         },
         {
           "input": "1\n0\n",
@@ -2753,17 +2753,17 @@
       "constraints": "1 <= len(word) <= 10. All words are the same length and lowercase.",
       "examples": [
         {
-          "input": "3\nhit\ncog\n6\nhot\ndot\ndog\nlot\nlog\ncog\n",
+          "input": "hit\ncog\n6\nhot\ndot\ndog\nlot\nlog\ncog\n",
           "output": "5",
           "explanation": "hit-hot-dot-dog-cog."
         },
         {
-          "input": "3\nhit\ncog\n3\nhot\ndot\ndog\n",
-          "output": "4",
-          "explanation": "hit-hot-dot-dog is as far as it gets without \"cog\" being in the list, so this is the longest available chain to a neighbour; the correct reading of the dictionary is hit-hot-dot-dog with no connection to cog."
+          "input": "hit\ncog\n3\nhot\ndot\ndog\n",
+          "output": "0",
+          "explanation": "cog is not in the dictionary, so it can never be reached."
         },
         {
-          "input": "3\nhit\ncog\n2\nhot\ndot\n",
+          "input": "hit\ncog\n2\nhot\ndot\n",
           "output": "0",
           "explanation": "No path reaches cog."
         }
@@ -2784,19 +2784,19 @@
       "cases": [
         {
           "name": "direct neighbour",
-          "input": "2\nhit\nhot\n1\nhot\n",
+          "input": "hit\nhot\n1\nhot\n",
           "output": "2",
           "hidden": true
         },
         {
           "name": "three steps",
-          "input": "4\nhit\ncog\n3\nhot\ndot\ncog\n",
+          "input": "hit\ncog\n3\nhot\ncot\ncog\n",
           "output": "4",
           "hidden": true
         },
         {
           "name": "begin equals end",
-          "input": "1\nabc\nabc\n1\nabc\n",
+          "input": "abc\nabc\n1\nabc\n",
           "output": "1",
           "hidden": true
         }
@@ -2813,12 +2813,12 @@
         {
           "input": "4 1\n3\n1 2 1\n1 3 1\n2 4 1\n",
           "output": "2",
-          "explanation": "2 to node 4 takes 2 units."
+          "explanation": "Node 4 is two hops from node 1, the farthest any node is."
         },
         {
           "input": "4 4\n1\n1 2 1\n",
           "output": "-1",
-          "explanation": "Nodes 3 and 4 are unreachable."
+          "explanation": "Node 4 has no outgoing edges, so nodes 1 to 3 never hear the signal."
         },
         {
           "input": "2 1\n1\n1 2 1\n",
@@ -2870,8 +2870,8 @@
       "examples": [
         {
           "input": "5 5\n0 0 0 0 1\n1 1 1 1 1\n1 0 0 0 0\n1 0 1 0 0\n1 0 0 0 1\n",
-          "output": "0 4 1 3 2 0 3 1 4 2",
-          "explanation": "Five cells drain in both directions."
+          "output": "0 4 1 0 1 1 1 2 1 3 1 4 2 0 3 0 4 0",
+          "explanation": "The top-right corner, all of row 1 and the rest of column 0 drain both ways."
         },
         {
           "input": "1 1\n1\n",
@@ -2880,8 +2880,8 @@
         },
         {
           "input": "3 3\n1 0 1\n0 0 0\n1 0 1\n",
-          "output": "",
-          "explanation": "The centre is landlocked."
+          "output": "0 0 0 1 0 2 1 0 1 1 1 2 2 0 2 1 2 2",
+          "explanation": "Water flows between equal heights, so every cell reaches all four edges through the zeros."
         }
       ],
       "hints": [
@@ -3283,23 +3283,23 @@
       "slug": "partition-equal-subset-sum",
       "topic": "dynamic-programming",
       "difficulty": 3,
-      "statement": "Decide whether the given non-negative numbers can be split into two subsets whose sums are equal.\n\nInput:\nThe first line is `n`. The second line is `n` space separated values. The third line is the target sum.\n\nOutput:\n`YES` or `NO`.",
+      "statement": "Decide whether the given non-negative numbers can be split into two subsets whose sums are equal.\n\nInput:\nThe first line is `n`. The second line is `n` space separated values.\n\nOutput:\n`YES` or `NO`.",
       "constraints": "1 <= n <= 20. 0 <= nums[i] <= 10^5.",
       "examples": [
         {
-          "input": "4\n1 5 11 5\n11\n",
+          "input": "4\n1 5 11 5\n",
           "output": "YES",
           "explanation": "11 and 1+5+5."
         },
         {
-          "input": "4\n1 2 3 5\n6\n",
+          "input": "4\n1 2 3 5\n",
           "output": "NO",
           "explanation": "The total is 11, which is odd."
         },
         {
-          "input": "3\n1 2 5\n11\n",
+          "input": "3\n1 2 5\n",
           "output": "NO",
-          "explanation": "The total is 8."
+          "explanation": "The total is 8, but no subset sums to 4."
         }
       ],
       "hints": [
@@ -3318,25 +3318,25 @@
       "cases": [
         {
           "name": "single zero",
-          "input": "1\n0\n0\n",
+          "input": "1\n0\n",
           "output": "YES",
           "hidden": true
         },
         {
           "name": "two equal",
-          "input": "2\n3 3\n6\n",
+          "input": "2\n3 3\n",
           "output": "YES",
           "hidden": true
         },
         {
           "name": "cannot split",
-          "input": "2\n1 2\n3\n",
+          "input": "2\n1 2\n",
           "output": "NO",
           "hidden": true
         },
         {
           "name": "large values",
-          "input": "3\n1000 1000 1000\n3000\n",
+          "input": "3\n1000 1000 2000\n",
           "output": "YES",
           "hidden": true
         }
@@ -3353,7 +3353,7 @@
         {
           "input": "3\n1 3\n2 5\n4 7\n",
           "output": "2",
-          "explanation": "Either {1,3} and {4,7}, or {2,5} and {4,7}."
+          "explanation": "{1,3} and {4,7}; [2,5] overlaps both of them."
         },
         {
           "input": "3\n1 2\n2 3\n3 4\n",
@@ -3521,7 +3521,7 @@
       "slug": "gas-station",
       "topic": "greedy",
       "difficulty": 2,
-      "statement": "There are `n` gas stations on a circular route. Station `i` sells `gas[i]` units of fuel and travelling from `i` to `i+1` costs `cost[i]`. Return the smallest index from which you can reach station 0, or -1 when the circuit cannot be completed.\n\nInput:\nThe first line is `n`. The second line is `n` gas amounts. The third line is `n` cost amounts.\n\nOutput:\nA single integer: the starting station index, or -1.",
+      "statement": "There are `n` gas stations on a circular route. Station `i` sells `gas[i]` units of fuel and travelling from `i` to `i+1` costs `cost[i]`. You start at one station with an empty tank and must travel all the way round, back to that station, without the tank going below zero. Return the smallest starting index that works, or -1 when none does.\n\nInput:\nThe first line is `n`. The second line is `n` gas amounts. The third line is `n` cost amounts.\n\nOutput:\nA single integer: the starting station index, or -1.",
       "constraints": "1 <= n <= 10^5. 0 <= gas[i], cost[i] <= 10^5.",
       "examples": [
         {
@@ -3557,7 +3557,7 @@
         {
           "name": "long line",
           "input": "5\n2 3 4 5 1\n1 4 1 1 3\n",
-          "output": "4",
+          "output": "0",
           "hidden": true
         },
         {
@@ -3875,21 +3875,21 @@
       "slug": "first-bad-version",
       "topic": "binary-search",
       "difficulty": 2,
-      "statement": "You have `n` versions numbered 1 to `n` and a bad version `p`. Good versions all come before bad versions. Return the first bad version, or `n + 1` when every version is good. The input gives a flag per version: `1` means good, `0` means bad.\n\nInput:\nThe first line is `n`. The second line is `n` flags. The third line is `p`, the call that performs the check.\n\nOutput:\nA single integer: the first bad version.",
+      "statement": "You have `n` versions numbered 1 to `n`. Every version is either good or bad, and once one version is bad every later version is bad too. Return the number of the first bad version, or `n + 1` when every version is good.\n\nInput:\nThe first line is `n`. The second line is `n` flags, one per version in order: `1` means good, `0` means bad.\n\nOutput:\nA single integer: the first bad version, or `n + 1`.",
       "constraints": "1 <= n <= 10^5.",
       "examples": [
         {
-          "input": "5\n1 1 1 0 0\n1\n",
+          "input": "5\n1 1 1 0 0\n",
           "output": "4",
           "explanation": "Versions 4 and 5 are bad."
         },
         {
-          "input": "5\n1 0 0 0 0\n1\n",
+          "input": "5\n1 0 0 0 0\n",
           "output": "2",
           "explanation": "Only version 1 is good."
         },
         {
-          "input": "4\n1 1 1 1\n1\n",
+          "input": "4\n1 1 1 1\n",
           "output": "5",
           "explanation": "Nothing is bad, so n + 1."
         }
@@ -3910,19 +3910,19 @@
       "cases": [
         {
           "name": "only the last is bad",
-          "input": "3\n1 1 0\n1\n",
+          "input": "3\n1 1 0\n",
           "output": "3",
           "hidden": true
         },
         {
           "name": "all good",
-          "input": "2\n1 1\n1\n",
+          "input": "2\n1 1\n",
           "output": "3",
           "hidden": true
         },
         {
           "name": "single version",
-          "input": "1\n0\n1\n",
+          "input": "1\n0\n",
           "output": "1",
           "hidden": true
         }
@@ -4271,7 +4271,7 @@
         {
           "input": "2\n0 9\n",
           "output": "1 0",
-          "explanation": "Carry propagates from the tens digit."
+          "explanation": "The carry from the units digit turns the leading 0 into 1."
         },
         {
           "input": "2\n0 1\n",
@@ -4619,7 +4619,7 @@
         },
         {
           "name": "mixed",
-          "input": "No 'x' in Panamax\n",
+          "input": "No 'x' in Nixon\n",
           "output": "YES",
           "hidden": true
         }
@@ -4805,7 +4805,7 @@
       "topic": "sliding-window",
       "difficulty": 2,
       "statement": "Return the length of the longest substring without repeating characters. Characters are case sensitive and spaces count.\n\nInput:\nOne line: the string.\n\nOutput:\nA single integer: the length of the longest such substring.",
-      "constraints": "1 <= len(s) <= 10^5. Printable ASCII.",
+      "constraints": "0 <= len(s) <= 10^5. Printable ASCII.",
       "examples": [
         {
           "input": "abcabcbb\n",
@@ -4874,7 +4874,7 @@
       "topic": "sliding-window",
       "difficulty": 1,
       "statement": "Given a target and an array of positive integers, return the length of the shortest contiguous subarray whose sum is at least the target. Return 0 when no such subarray exists.\n\nInput:\nThe first line is the target. The second line is `n`. The third line is `n` space separated positive integers.\n\nOutput:\nA single integer: the shortest length, or 0.",
-      "constraints": "0 <= target <= 10^7. 1 <= n <= 10^5. All values are positive.",
+      "constraints": "1 <= target <= 10^7. 1 <= n <= 10^5. All values are positive.",
       "examples": [
         {
           "input": "7\n6\n2 3 1 2 4 3\n",
@@ -4919,9 +4919,9 @@
           "hidden": true
         },
         {
-          "name": "zero target",
-          "input": "0\n2\n1 2\n",
-          "output": "0",
+          "name": "target equals the total",
+          "input": "3\n2\n1 2\n",
+          "output": "2",
           "hidden": true
         },
         {
@@ -5112,7 +5112,7 @@
         {
           "name": "four elements",
           "input": "4\n1 2 3 4\n",
-          "output": "\n1\n1 2\n1 2 3\n1 2 3 4\n1 3\n1 3 4\n1 4\n2\n2 3\n2 3 4\n2 4\n3\n3 4\n4",
+          "output": "\n1\n1 2\n1 2 3\n1 2 3 4\n1 2 4\n1 3\n1 3 4\n1 4\n2\n2 3\n2 3 4\n2 4\n3\n3 4\n4",
           "hidden": true
         }
       ]
@@ -5180,7 +5180,7 @@
       "slug": "combination-sum",
       "topic": "backtracking",
       "difficulty": 2,
-      "statement": "Find every unique combination of candidates whose values sum to a target. The same candidate may be chosen any number of times, and each combination must be in non-decreasing order without duplicates. Generate combinations by always continuing the search from the candidate just used, not from the beginning.\n\nInput:\nThe first line is `n`, the number of candidates. The second line is `n` sorted positive values. The third line is the target.\n\nOutput:\nOne combination per line, values ascending, combinations in lexicographic order.",
+      "statement": "Find every unique combination of candidates whose values sum to a target. The same candidate may be chosen any number of times, and each combination must be in non-decreasing order without duplicates.\n\nInput:\nThe first line is `n`, the number of candidates. The second line is `n` sorted, distinct positive values. The third line is the target.\n\nOutput:\nOne combination per line, values ascending, combinations in lexicographic order.",
       "constraints": "1 <= n <= 30. 1 <= candidates[i] <= 50. 1 <= target <= 30.",
       "examples": [
         {
@@ -5190,12 +5190,12 @@
         },
         {
           "input": "3\n2 3 5\n8\n",
-          "output": "2 2 2 2\n2 3 3",
+          "output": "2 2 2 2\n2 3 3\n3 5",
           "explanation": ""
         },
         {
           "input": "2\n2 3\n6\n",
-          "output": "3 3",
+          "output": "2 2 2\n3 3",
           "explanation": ""
         }
       ],
@@ -5286,7 +5286,7 @@
         {
           "name": "snake",
           "input": "3 3\nabc\ndef\nghi\neb\n",
-          "output": "NO",
+          "output": "YES",
           "hidden": true
         },
         {
@@ -5360,7 +5360,7 @@
       "slug": "design-hit-counter",
       "topic": "design",
       "difficulty": 2,
-      "statement": "Design a hit counter that counts how many requests happened in the last five minutes, one bucket per minute.\n\nInput:\nThe first line is `n`, the number of operations, each of which is a `hit`.\n\nOutput:\nA single integer: the total number of hits.",
+      "statement": "Design a hit counter that reports how many hits arrived in the last five minutes. In this version every hit arrives within the same five-minute window, so none expire: report how many hits the counter holds after all operations.\n\nInput:\nThe first line is `n`, the number of operations. Each of the following `n` lines is `hit`.\n\nOutput:\nA single integer: the number of hits in the window.",
       "constraints": "0 <= n <= 10^5.",
       "examples": [
         {
@@ -5418,8 +5418,8 @@
       "slug": "moving-average",
       "topic": "design",
       "difficulty": 1,
-      "statement": "Given a stream of integers and a window size `k`, keep the average of the last `k` values seen so far.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers. The third line is `k`.\n\nOutput:\nOne average per line, formatted with one decimal place, for every value read. Print `NaN` until at least `k` values have been seen.",
-      "constraints": "0 <= k <= 10^4. 1 <= n <= 10^4.",
+      "statement": "Given a stream of integers and a window size `k`, keep the average of the last `k` values seen so far.\n\nInput:\nThe first line is `n`. The second line is `n` space separated integers. The third line is `k`.\n\nOutput:\nOne average per line, formatted with one decimal place, for every value read. While fewer than `k` values have been seen, average all of them.",
+      "constraints": "1 <= k <= 10^4. 1 <= n <= 10^4.",
       "examples": [
         {
           "input": "5\n1 2 3 4 5\n3\n",

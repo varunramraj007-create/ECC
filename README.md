@@ -91,6 +91,26 @@ Set the default provider in Settings; provide keys via the Credentials tab
 or environment variables. Without a key, ECC uses the echo stub so the UI
 stays fully testable offline.
 
+### AI router (9Router and similar)
+
+ECC's AI works on an open folder through any OpenAI-compatible router.
+Connect yours in **Tools > AI router**: enter its address and your key, then
+*Test connection*. Opening a folder asks for this first (or lets you skip).
+
+The address and key are **yours alone**. They are stored in your ECC home and
+your OS credential store, never in the repository, so everyone who clones the
+project connects their own router. To make sure yours never leaves your
+machine, turn on the push check once per clone:
+
+```
+python tools/install_hooks.py
+```
+
+It runs `tools/check_secrets.py` before every push and refuses a push whose
+commits (including ones that were later "removed") contain your saved router
+address or key, key-shaped secrets, or files such as `.env`. CI runs the same
+check for key shapes on every push.
+
 ## License
 
 MIT

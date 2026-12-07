@@ -13,7 +13,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "ruff==0.16.10"  # keep in step with the local dev version
-      - run: ruff check src tests
+      - run: ruff check src tests tools
+      # Key shapes and secret-bearing files only: the device-specific router
+      # address and key are never in CI, which is the point.
+      - run: python tools/check_secrets.py --tracked
 
   test:
     # Windows is the primary platform (MinGW, DPAPI, Windows shells).

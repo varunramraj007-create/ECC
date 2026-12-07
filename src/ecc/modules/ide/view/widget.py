@@ -31,6 +31,9 @@ from ecc.core.errors import ECCError
 from ecc.core.events import EventBus, Topic
 from ecc.core.logging_setup import get_logger
 from ecc.core.qt import Worker, icon, make_action
+from ecc.modules.ai.assistant import EditorSnapshot
+from ecc.modules.ai.dock import AssistantDock
+from ecc.modules.ai.service import AIService
 from ecc.modules.ide.service import IDEService
 
 from ._common import PARAGRAPH_SEPARATOR, WATCH_INTERVAL_MS, _error
@@ -125,6 +128,19 @@ class EditorWidget(QWidget):
         self.sidebar_toggle.setIcon(icon("view-list", "#8b93a5"))
         self.sidebar_toggle.toggled.connect(self._on_sidebar_toggled)
         self.toolbar.addAction(self.sidebar_toggle)
+
+        self.assistant: Any = None  # the AI panel, built the first time it is opened
+        self.assistant_toggle = QAction("Assistant", self)
+        self.assistant_toggle.setCheckable(True)
+        self.assistant_toggle.setIcon(icon("help-about", "#8b93a5"))
+        self.assistant_toggle.setShortcut("Ctrl+Shift+J")
+        self.assistant_toggle.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.assistant_toggle.setToolTip(
+            "Ask the AI about this file: explain, find bugs, review HDL (Ctrl+Shift+J)"
+        )
+        self.assistant_toggle.toggled.connect(self.toggle_assistant)
+        self.addAction(self.assistant_toggle)
+        self.toolbar.addAction(self.assistant_toggle)
 
         self.recent_button = QToolButton(self)
         self.recent_button.setText("Recent")
@@ -232,6 +248,13 @@ class EditorWidget(QWidget):
         self._sync_timer.setSingleShot(True)
         self._sync_timer.setInterval(self.SYNC_DEBOUNCE_MS)
         self._sync_timer.timeout.connect(self._flush_buffer)
+
+        # The assistant's "Sees: ..." line follows the caret, but reading the
+        # whole buffer on every selection change would be wasteful.
+        self._assistant_timer = QTimer(self)
+        self._assistant_timer.setSingleShot(True)
+        self._assistant_timer.setInterval(200)
+        self._assistant_timer.timeout.connect(self._refresh_assistant)
 
         self._watch_timer = QTimer(self)
         self._watch_timer.setInterval(WATCH_INTERVAL_MS)
@@ -421,6 +444,7 @@ class EditorWidget(QWidget):
         self._set_breadcrumb(key)
         self.explorer.set_current_path(key)
         self.search.current_file = key
+        self._assistant_changed()
         return True
 
     def goto_path_line(self, path: str, line: int) -> bool:
@@ -466,6 +490,7 @@ class EditorWidget(QWidget):
                 self.outline.clear_outline()
                 self.status_bar.set_document("", "")
                 self._set_breadcrumb("")
+                self._assistant_changed()
         self.statusMessage.emit(f"Closed {Path(key).name}")
         return True
 
@@ -707,6 +732,7 @@ class EditorWidget(QWidget):
             self.service.set_cursor(path, line, column)
         except ECCError as exc:  # pragma: no cover - buffer always exists here
             _log.debug("ide.set_cursor_failed path=%s error=%s", path, exc)
+        self._assistant_changed()
 
     def _on_selection_changed(self, path: str) -> None:
         """Refresh only the selection-size field of the status bar."""
@@ -715,6 +741,7 @@ class EditorWidget(QWidget):
         editor = self.current_editor
         if editor is None:
             return
+        self._assistant_changed()
         self.status_bar.update_cursor(
             editor.cursor_line(),
             editor.cursor_column(),
@@ -756,6 +783,87 @@ class EditorWidget(QWidget):
         self._sidebar.setVisible(bool(visible))
         if visible:
             self.splitter.setSizes([280, max(self.width() - 280, 200)])
+
+    # ============================================================== assistant
+
+    def editor_snapshot(self) -> EditorSnapshot:
+        """What the editor shows now, for the AI panel."""
+        editor = self.current_editor
+        if editor is None:
+            return EditorSnapshot()
+        cursor = editor.textCursor()
+        selected = cursor.selectedText().replace(PARAGRAPH_SEPARATOR, "\n")
+        first = last = 0
+        if selected.strip():
+            document = editor.document()
+            start, end = sorted((cursor.selectionStart(), cursor.selectionEnd()))
+            first = document.findBlock(start).blockNumber() + 1
+            last = document.findBlock(max(start, end - 1)).blockNumber() + 1
+        return EditorSnapshot(
+            path=editor.file_path,
+            text=editor.toPlainText(),
+            language=editor.language,
+            cursor_line=editor.cursor_line(),
+            selection_text=selected,
+            selection_start=first,
+            selection_end=last,
+        )
+
+    def toggle_assistant(self, visible: bool | None = None) -> None:
+        """Show or hide the AI panel, building it the first time."""
+        show = (not self.assistant_toggle.isChecked()) if visible is None else bool(visible)
+        if show and self.assistant is None and not self._build_assistant():
+            show = False
+        if self.assistant_toggle.isChecked() != show:
+            self.assistant_toggle.blockSignals(True)
+            self.assistant_toggle.setChecked(show)
+            self.assistant_toggle.blockSignals(False)
+        if self.assistant is None:
+            return
+        self.assistant.setVisible(show)
+        if show:
+            total = max(self.splitter.width(), 900)
+            self.splitter.setSizes([280 if self._sidebar.isVisible() else 0, total - 280 - 380, 380])
+            self.assistant.refresh_banner()
+            self.assistant.refresh_context()
+            self.assistant.composer.input.setFocus()
+
+    def _build_assistant(self) -> bool:
+        """Create the panel; ``False`` when this window has no AI service."""
+        ai = self.container.get("ai") if self.container is not None else None
+        if not isinstance(ai, AIService):
+            self.statusMessage.emit("The AI assistant is not available in this window.")
+            return False
+        workspace = self.container.get("workspace")
+
+        def project_id() -> int | None:
+            project = getattr(workspace, "project", None)
+            return getattr(project, "id", None)
+
+        self.assistant = AssistantDock(
+            ai, self.events, self.editor_snapshot, project_id=project_id, parent=self
+        )
+        self.assistant.connect_requested.connect(self._connect_router)
+        self.splitter.addWidget(self.assistant)
+        self.splitter.setStretchFactor(2, 0)
+        return True
+
+    def _connect_router(self) -> None:
+        """Open Tools > AI router, then re-check the banner."""
+        registry = self.container.get("commands") if self.container is not None else None
+        command = registry.get("shell.ai_router") if isinstance(registry, CommandRegistry) else None
+        if command is not None:
+            command.handler()
+        if self.assistant is not None:
+            self.assistant.refresh_banner()
+
+    def _assistant_changed(self) -> None:
+        if self.assistant is not None and self.assistant.isVisible():
+            self._assistant_timer.start()
+
+    def _refresh_assistant(self) -> None:
+        if self.assistant is not None and not self._disposed:
+            self.assistant.refresh_context()
 
     def _open_hit(self, path: str, line: int) -> None:
         """A search result was clicked: open the file and select the line."""
@@ -1027,6 +1135,9 @@ class EditorWidget(QWidget):
         self._disposed = True
         self._sync_timer.stop()
         self._watch_timer.stop()
+        self._assistant_timer.stop()
+        if self.assistant is not None:
+            self.assistant.dispose()
         self._flush_buffer()
         for subscription in self._subscriptions:
             try:

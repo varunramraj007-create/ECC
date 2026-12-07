@@ -163,6 +163,24 @@ class AIService:
         return self.registry.describe(self.credentials)
 
     # ---------------------------------------------------------------- router
+    def secret_values(self) -> list[str]:
+        """Saved credential values, so callers can strip them from text they send out."""
+        if not self.credentials:
+            return []
+        found: list[str] = []
+        names = (
+            router_lib.ROUTER_KEY_NAME,
+            "openai_api_key",
+            "anthropic_api_key",
+            "gemini_api_key",
+            "github_token",
+        )
+        for name in names:
+            value = (self.credentials.get(name) or "").strip()
+            if value:
+                found.append(value)
+        return found
+
     def router_settings(self) -> dict[str, Any]:
         """What the router dialog and the folder gate need to know."""
         key = (self.credentials.get(router_lib.ROUTER_KEY_NAME) or "") if self.credentials else ""

@@ -31,7 +31,7 @@ from ecc.modules import MODULES  # noqa: E402
 # Files that must stay Qt-free, per module: service.py plus these helpers.
 # An entry ending in "/" is a package: every .py file inside it is checked.
 HEADLESS = {
-    "ai": ["service.py", "providers.py", "context.py", "prompts.py", "router.py"],
+    "ai": ["service.py", "providers.py", "context.py", "prompts.py", "router.py", "assistant.py"],
     "dsa": ["service.py", "judge.py", "problem_bank.py"],
     "embedded": ["service.py", "serial.py"],
     "execution": ["engine.py"],

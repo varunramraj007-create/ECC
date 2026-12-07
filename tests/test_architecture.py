@@ -34,7 +34,7 @@ HEADLESS = {
     "ai": ["service.py", "providers.py", "context.py", "prompts.py", "router.py", "assistant.py",
            "agent.py"],
     "dsa": ["service.py", "judge.py", "problem_bank.py"],
-    "embedded": ["service.py", "serial.py"],
+    "embedded": ["service.py", "serial.py", "firmware.py"],
     "execution": ["engine.py"],
     "git": ["service.py", "client.py"],
     "ide": ["service.py", "documents.py", "fileio.py", "symbols.py", "highlighter.py"],

@@ -102,6 +102,11 @@ class EmbeddedConfig:
     monitor_history: int = 5000
     auto_detect_interval: float = 3.0
     plot_buffer: int = 2000
+    #: Explicit tool paths; empty means "find it" (PATH, then the installers' folders).
+    arduino_cli_path: str = ""
+    platformio_path: str = ""
+    #: Longest a firmware build or upload may run, in seconds.
+    firmware_timeout: float = 900.0
 
 
 @dataclass

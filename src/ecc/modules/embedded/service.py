@@ -32,6 +32,7 @@ import time
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from ecc.core.errors import DeviceError, StorageError
@@ -42,6 +43,24 @@ from ecc.data.repositories.devices import (
     DeviceCommandRepository,
     DeviceRepository,
     SerialLogRepository,
+)
+from ecc.modules.embedded.firmware import (
+    DEFAULT_TIMEOUT,
+    TARGETS,
+    ChoiceStore,
+    FirmwareChoice,
+    FirmwareError,
+    FirmwareJob,
+    FirmwareProject,
+    FirmwareResult,
+    FirmwareTarget,
+    Tool,
+    detect_project,
+    find_tools,
+    get_target,
+    plan_job,
+    run_job,
+    target_for_board,
 )
 from ecc.modules.embedded.serial import (
     COMMON_BAUDS,
@@ -156,6 +175,9 @@ class EmbeddedService:
         )
         self._plot_buffer = int(getattr(self._embedded, "plot_buffer", DEFAULT_PLOT_BUFFER) or DEFAULT_PLOT_BUFFER)
         self._device_ids: dict[str, int] = {}
+        self._tools: dict[str, Tool | None] | None = None
+        self._choices: ChoiceStore | None = None
+        self._firmware_lock = threading.Lock()
 
     # ------------------------------------------------------------- lifecycle
     def start(self) -> None:
@@ -233,6 +255,11 @@ class EmbeddedService:
         with self._lock:
             known = list(self._known_ports.values())
         return known or self.scan_ports()
+
+    def cached_ports(self) -> list[PortInfo]:
+        """The last scan's result, never scanning (safe on the GUI thread)."""
+        with self._lock:
+            return list(self._known_ports.values())
 
     def connected_ports(self) -> list[str]:
         with self._lock:
@@ -904,6 +931,151 @@ class EmbeddedService:
         """Snapshot of the connected states (used by the dashboard view)."""
         with self._lock:
             return iter(list(self._states.values()))
+
+    # ------------------------------------------------------------- firmware
+    def firmware_tools(self, *, refresh: bool = False) -> dict[str, Tool | None]:
+        """arduino-cli and PlatformIO, as found on this machine (cached)."""
+        if self._tools is None or refresh:
+            self._tools = find_tools(overrides={
+                "arduino-cli": str(getattr(self._embedded, "arduino_cli_path", "") or ""),
+                "platformio": str(getattr(self._embedded, "platformio_path", "") or ""),
+            })
+        return dict(self._tools)
+
+    def firmware_project(self, root: str | Path | None, active: str | Path | None = None) -> FirmwareProject | None:
+        """The firmware project in *root* (the open file decides first), if any."""
+        if not root:
+            return None
+        try:
+            return detect_project(root, active)
+        except OSError as exc:
+            _log.debug("embedded.firmware_detect_failed error=%s", exc)
+            return None
+
+    @staticmethod
+    def firmware_targets() -> tuple[FirmwareTarget, ...]:
+        return TARGETS
+
+    def _choice_store(self) -> ChoiceStore:
+        if self._choices is None:
+            from ecc.core.paths import get_paths
+
+            self._choices = ChoiceStore(get_paths().state_dir / "firmware.json")
+        return self._choices
+
+    def firmware_choice(self, project: FirmwareProject) -> FirmwareChoice:
+        """What was picked for *project* last time, with sensible gaps filled.
+
+        A sketch with no board yet gets the board seen on a connected USB port;
+        an empty port gets the only port present.
+        """
+        choice = self._choice_store().get(project.root)
+        ports = self.cached_ports()
+        if not choice.port and len(ports) == 1:
+            choice.port = ports[0].port
+        if project.kind == "arduino" and not get_target(choice.target):
+            suggested = self.suggest_target(choice.port)
+            choice.target = suggested.key if suggested else ""
+        if project.kind == "platformio" and not choice.env:
+            env = project.env()
+            choice.env = env.name if env else ""
+        target = get_target(choice.target)
+        if target is not None:
+            choice.method = target.method(choice.method).key
+        return choice
+
+    def save_firmware_choice(self, project: FirmwareProject, choice: FirmwareChoice) -> None:
+        self._choice_store().put(project.root, choice)
+
+    def suggest_target(self, port: str = "") -> FirmwareTarget | None:
+        """The build target for the board on *port* (or on any known port)."""
+        ports = self.cached_ports()
+        ordered = [p for p in ports if p.port == port] + [p for p in ports if p.port != port]
+        for info in ordered:
+            board = identify_port(info)
+            target = target_for_board(board.key) if board is not None else None
+            if target is not None:
+                return target
+        return None
+
+    def plan_firmware(self, project: FirmwareProject, task: str, choice: FirmwareChoice) -> FirmwareJob:
+        from ecc.core.paths import get_paths
+
+        return plan_job(
+            project, task, self.firmware_tools(), target=choice.target, env=choice.env,
+            port=choice.port, method=choice.method, cache_root=get_paths().cache_dir,
+        )
+
+    @property
+    def firmware_busy(self) -> bool:
+        return self._firmware_lock.locked()
+
+    def run_firmware(
+        self,
+        project: FirmwareProject,
+        task: str,
+        choice: FirmwareChoice | None = None,
+        *,
+        on_line: Any = None,
+        should_stop: Any = None,
+    ) -> FirmwareResult:
+        """Build or upload *project*; blocks, so call it from a worker thread.
+
+        For an upload, a serial monitor ECC holds open on the port is closed
+        first (the uploader needs the port) and opened again afterwards.
+        Problems that stop the job from starting come back as
+        :attr:`FirmwareResult.error`, never as an exception.
+        """
+        emit = on_line or (lambda _line: None)
+        choice = choice or self.firmware_choice(project)
+        try:
+            job = self.plan_firmware(project, task, choice)
+        except FirmwareError as exc:
+            return FirmwareResult(task=task, error=str(exc))
+        if not self._firmware_lock.acquire(blocking=False):
+            return FirmwareResult(task=task, title=job.title,
+                                  error="Another build or upload is still running.")
+        paused: list[tuple[str, int]] = []
+        try:
+            if task == "upload":
+                paused = self._pause_monitors(job.port, emit)
+            timeout = float(getattr(self._embedded, "firmware_timeout", DEFAULT_TIMEOUT) or DEFAULT_TIMEOUT)
+            result = run_job(job, on_line=emit, should_stop=should_stop, timeout=timeout)
+        finally:
+            if paused:
+                self._resume_monitors(paused, emit)
+            self._firmware_lock.release()
+        _log.info("embedded.firmware task=%s ok=%s seconds=%.1f", task, result.ok, result.duration)
+        self.events.publish(
+            Topic.FIRMWARE_FINISHED, source=self.name, task=task, ok=result.ok,
+            project=str(project.root), board=job.board, port=job.port, summary=result.summary,
+        )
+        return result
+
+    def _pause_monitors(self, port: str, emit: Any) -> list[tuple[str, int]]:
+        """Close ECC's monitors that would hold the upload port."""
+        with self._lock:
+            states = [s for s in self._states.values() if not port or s.port == port]
+        paused = []
+        for state in states:
+            if self.disconnect(state.port):
+                paused.append((state.port, state.baud))
+                emit(f"Serial monitor on {state.port} paused for the upload.")
+        return paused
+
+    def _resume_monitors(self, paused: list[tuple[str, int]], emit: Any) -> None:
+        """Reopen monitors after an upload; boards re-enumerate, so retry briefly."""
+        for port, baud in paused:
+            for attempt in range(6):
+                try:
+                    self.connect(port, baud)
+                    emit(f"Serial monitor on {port} reopened.")
+                    break
+                except DeviceError as exc:
+                    if attempt == 5:
+                        emit(f"Could not reopen the serial monitor on {port}: {exc}")
+                    else:
+                        time.sleep(0.5)
 
 
 #: One shared parser - :class:`NumericParser` is stateless apart from its flags.

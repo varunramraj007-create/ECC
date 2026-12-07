@@ -35,6 +35,7 @@ from ecc.core.qt import Worker, icon, make_action
 from ecc.modules.ai.assistant import EditorSnapshot
 from ecc.modules.ai.dock import AssistantDock
 from ecc.modules.ai.service import AIService
+from ecc.modules.embedded.firmware_panel import FirmwarePanel
 from ecc.modules.ide.service import IDEService
 
 from ._common import PARAGRAPH_SEPARATOR, WATCH_INTERVAL_MS, _error
@@ -122,6 +123,14 @@ class EditorWidget(QWidget):
         self.toolbar.addAction(self._action("Go to Line", self.go_to_line, "go-down", "Ctrl+G"))
         self.toolbar.addAction(self._action("Format", self.format_current, "preferences-desktop"))
         self.toolbar.addAction(self._action("Run", self.run_current, "media-play", "Ctrl+Return"))
+        self.toolbar.addAction(self._action(
+            "Build", self.build_firmware, "run-build", "Ctrl+Alt+B",
+            "Compile the firmware for the board (PlatformIO or Arduino sketch)",
+        ))
+        self.toolbar.addAction(self._action(
+            "Upload", self.upload_firmware, "go-up", "Ctrl+Alt+U",
+            "Compile and upload the firmware to the board",
+        ))
 
         self.sidebar_toggle = QAction("Explorer", self)
         self.sidebar_toggle.setCheckable(True)
@@ -199,7 +208,12 @@ class EditorWidget(QWidget):
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(0)
         right_layout.addWidget(self.tabs)
-        right_layout.addWidget(self.stack, 1)
+        # The Firmware panel (built on first use) sits under the code, resizable.
+        self.firmware: Any = None
+        self.editor_split = QSplitter(Qt.Orientation.Vertical, self)
+        self.editor_split.addWidget(self.stack)
+        self.editor_split.setChildrenCollapsible(False)
+        right_layout.addWidget(self.editor_split, 1)
         right_layout.addWidget(self.search)
         right_layout.addWidget(self.status_bar)
         self._right = right
@@ -256,6 +270,10 @@ class EditorWidget(QWidget):
         self._assistant_timer.setSingleShot(True)
         self._assistant_timer.setInterval(200)
         self._assistant_timer.timeout.connect(self._refresh_assistant)
+        self._firmware_timer = QTimer(self)
+        self._firmware_timer.setSingleShot(True)
+        self._firmware_timer.setInterval(200)
+        self._firmware_timer.timeout.connect(self._refresh_firmware)
 
         self._watch_timer = QTimer(self)
         self._watch_timer.setInterval(WATCH_INTERVAL_MS)
@@ -330,6 +348,9 @@ class EditorWidget(QWidget):
             ("ide.search.files", "Search: in files", self.find_in_files, "Ctrl+Shift+F"),
             ("ide.editor.format", "Editor: Format", self.format_current, ""),
             ("ide.editor.run", "Editor: Run", self.run_current, "Ctrl+Return"),
+            ("ide.firmware.build", "Firmware: Build", self.build_firmware, "Ctrl+Alt+B"),
+            ("ide.firmware.upload", "Firmware: Upload to board", self.upload_firmware, "Ctrl+Alt+U"),
+            ("ide.firmware.show", "Firmware: Show panel", self.show_firmware, ""),
         )
         for command_id, title, handler, shortcut in entries:
             registry.register(
@@ -849,7 +870,8 @@ class EditorWidget(QWidget):
 
         self.assistant = AssistantDock(
             ai, self.events, self.editor_snapshot, project_id=project_id,
-            project_root=project_root, has_unsaved=self.has_unsaved_edits, parent=self,
+            project_root=project_root, has_unsaved=self.has_unsaved_edits,
+            firmware=self.firmware_runner, parent=self,
         )
         self.assistant.connect_requested.connect(self._connect_router)
         self.assistant.files_changed.connect(self._on_agent_wrote)
@@ -882,10 +904,92 @@ class EditorWidget(QWidget):
     def _assistant_changed(self) -> None:
         if self.assistant is not None and self.assistant.isVisible():
             self._assistant_timer.start()
+        if self.firmware is not None and self.firmware.isVisible():
+            self._firmware_timer.start()
 
     def _refresh_assistant(self) -> None:
         if self.assistant is not None and not self._disposed:
             self.assistant.refresh_context()
+
+    # =============================================================== firmware
+
+    def _project_root(self) -> str | None:
+        workspace = self.container.get("workspace") if self.container is not None else None
+        root = getattr(workspace, "project_root", None)
+        return str(root) if root else None
+
+    def _build_firmware(self) -> bool:
+        """Create the Firmware panel; ``False`` when this window has no embedded service."""
+        if self.firmware is not None:
+            return True
+        embedded = self.container.get("embedded") if self.container is not None else None
+        if embedded is None or not hasattr(embedded, "run_firmware"):
+            self.statusMessage.emit("Building firmware is not available in this window.")
+            return False
+        self.firmware = FirmwarePanel(
+            embedded, self.events, project_root=self._project_root,
+            active_file=lambda: self._active, before_run=self.save_all, parent=self,
+        )
+        self.firmware.open_requested.connect(self.goto_path_line)
+        self.firmware.close_requested.connect(lambda: self.firmware.setVisible(False))
+        self.firmware.finished.connect(self._on_firmware_finished)
+        # A build the agent starts shows the panel too, so its output is in view.
+        self.firmware.started.connect(lambda _task: self.show_firmware())
+        self.editor_split.addWidget(self.firmware)
+        self.editor_split.setStretchFactor(0, 3)
+        self.editor_split.setStretchFactor(1, 1)
+        # Built hidden: the agent may only need its description.
+        self.firmware.setVisible(False)
+        return True
+
+    def show_firmware(self) -> bool:
+        """Show the Firmware panel under the editor."""
+        if not self._build_firmware():
+            return False
+        self.firmware.setVisible(True)
+        # Adding the panel lets the splitter split the space as it likes (the
+        # output pane can take most of it), so the height is set explicitly
+        # unless the user has already dragged it to something reasonable.
+        total = max(self.editor_split.height(), 400)
+        wanted = min(260, int(total * 0.4))
+        current = self.editor_split.sizes()[-1]
+        if current < 80 or current > total * 0.6:
+            self.editor_split.setSizes([total - wanted, wanted])
+        self.firmware.refresh()
+        return True
+
+    def build_firmware(self) -> str:
+        """Build the open folder's firmware; returns why it did not start, or ``""``."""
+        if not self.show_firmware():
+            return "not available"
+        reason = self.firmware.build()
+        if reason:
+            self.firmware.set_status(reason, "error")
+            self.statusMessage.emit(reason)
+        return reason
+
+    def upload_firmware(self) -> str:
+        """Build and upload to the board; returns why it did not start, or ``""``."""
+        if not self.show_firmware():
+            return "not available"
+        reason = self.firmware.upload()
+        if reason:
+            self.firmware.set_status(reason, "error")
+            self.statusMessage.emit(reason)
+        return reason
+
+    def firmware_runner(self) -> Any:
+        """The panel the AI agent asks to build or upload; ``None`` without firmware."""
+        if not self._build_firmware():
+            return None
+        return self.firmware if self.firmware.refresh() is not None else None
+
+    def _refresh_firmware(self) -> None:
+        if self.firmware is not None and not self._disposed:
+            self.firmware.refresh()
+
+    def _on_firmware_finished(self, result: Any) -> None:
+        self.statusMessage.emit(str(getattr(result, "summary", "")))
 
     def _open_hit(self, path: str, line: int) -> None:
         """A search result was clicked: open the file and select the line."""
@@ -1159,8 +1263,11 @@ class EditorWidget(QWidget):
         self._sync_timer.stop()
         self._watch_timer.stop()
         self._assistant_timer.stop()
+        self._firmware_timer.stop()
         if self.assistant is not None:
             self.assistant.dispose()
+        if self.firmware is not None:
+            self.firmware.dispose()
         self._flush_buffer()
         for subscription in self._subscriptions:
             try:

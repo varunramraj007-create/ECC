@@ -45,6 +45,7 @@ SECTIONS: tuple[tuple[str, str], ...] = (
     ("vision", "Computer vision"),
     ("git", "Git"),
     ("monitor", "System monitor"),
+    ("journal", "Project journal"),
 )
 
 

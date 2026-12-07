@@ -22,6 +22,7 @@ Like the chat tab it never touches the database; it asks the service.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -123,6 +124,10 @@ class ChangeCard(QFrame):
     def __init__(self, change: FileChange, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.change = change
+        # Which agent reply proposed it, and why - the journal records these.
+        self.reply = ""
+        self.request = ""
+        self.explanation = ""
         self.setObjectName("aiChangeCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         added, removed = change.counts
@@ -359,6 +364,8 @@ class AssistantDock(QFrame):
         self._cards: list[ChangeCard] = []
         self._round_text = ""
         self._stop_requested = False
+        # The user's question the current agent work answers (kept for follow-ups).
+        self._request = ""
 
         # -------------------------------------------------------------- header
         title = QLabel("Assistant")
@@ -669,6 +676,7 @@ class AssistantDock(QFrame):
             self._note(note or "Sent the result to the agent")
             self._begin_stream()
         else:
+            self._request = text
             self._begin(text)
         conversation_id = self._conversation_id
 
@@ -807,8 +815,10 @@ class AssistantDock(QFrame):
             self.set_status("Stopped", "warn")
         else:
             self.transcript.finish_stream(shown or "*(no explanation)*")
+        reply = uuid.uuid4().hex[:8]
         for change in result.changes:
             card = ChangeCard(change)
+            card.reply, card.request, card.explanation = reply, self._request, shown
             card.apply_requested.connect(self.apply_card)
             card.reject_requested.connect(self.reject_card)
             card.undo_requested.connect(self.undo_card)
@@ -932,6 +942,7 @@ class AssistantDock(QFrame):
         card.refresh()
         self.files_changed.emit([path])
         self._update_apply_all()
+        self._publish_edit(folder, card, "applied")
         return True
 
     def reject_card(self, card: ChangeCard) -> None:
@@ -955,7 +966,19 @@ class AssistantDock(QFrame):
         card.refresh()
         self.files_changed.emit([path])
         self._update_apply_all()
+        self._publish_edit(folder, card, "undone")
         return True
+
+    def _publish_edit(self, folder: ProjectFolder, card: ChangeCard, action: str) -> None:
+        """Announce a written change (the journal records it)."""
+        added, removed = card.change.counts
+        secrets = self.service.secret_values()
+        self.events.publish(
+            Topic.AI_EDIT_APPLIED, source="ai", root=str(folder.root), path=card.change.path,
+            kind=card.change.kind, action=action, added=added, removed=removed,
+            reply=card.reply, request=scrub(card.request, secrets=secrets),
+            explanation=scrub(card.explanation, secrets=secrets),
+        )
 
     def apply_all(self) -> int:
         """Apply every change still waiting; returns how many were written."""

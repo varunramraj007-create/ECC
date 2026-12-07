@@ -43,6 +43,7 @@ HEADLESS = {
     "projects": ["service.py"],
     "tasks": ["service.py"],
     "notes": ["service.py"],
+    "journal": ["service.py"],
     "database": ["service.py"],
     "monitor": ["service.py"],
     "settings": ["service.py"],

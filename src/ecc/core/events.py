@@ -90,6 +90,8 @@ class Topic(str, Enum):
     AI_REQUEST_STARTED = "ai.request.started"
     AI_REQUEST_FINISHED = "ai.request.finished"
     AI_CONTEXT_CHANGED = "ai.context.changed"
+    #: The user applied (or undid) a change the folder agent proposed.
+    AI_EDIT_APPLIED = "ai.edit.applied"
     #: Credentials or endpoints changed: drop cached provider probe verdicts.
     AI_CREDENTIALS_CHANGED = "ai.credentials.changed"
 
@@ -116,6 +118,8 @@ class Topic(str, Enum):
     # ---- tasks / notes --------------------------------------------------
     TASK_CHANGED = "tasks.changed"
     NOTE_CHANGED = "notes.changed"
+    #: An entry was added to (or folded into) a project's JOURNAL.md.
+    JOURNAL_CHANGED = "journal.changed"
 
     # ---- monitoring -----------------------------------------------------
     METRICS_SAMPLED = "monitor.metrics"

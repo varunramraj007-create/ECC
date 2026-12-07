@@ -138,6 +138,16 @@ class MonitorConfig:
 
 
 @dataclass
+class JournalConfig:
+    #: The journal file, at the top of the opened folder.
+    file_name: str = "JOURNAL.md"
+    #: What ECC writes into the journal by itself.
+    record_builds: bool = True
+    record_uploads: bool = True
+    record_ai_edits: bool = True
+
+
+@dataclass
 class UISettings:
     theme: str = "dark"
     accent: str = "#4c8dff"
@@ -185,6 +195,7 @@ class AppConfig:
     vision: VisionConfig = field(default_factory=VisionConfig)
     git: GitConfig = field(default_factory=GitConfig)
     monitor: MonitorConfig = field(default_factory=MonitorConfig)
+    journal: JournalConfig = field(default_factory=JournalConfig)
     ui: UISettings = field(default_factory=UISettings)
     schema_version: int = 1
     last_project_id: int | None = None
@@ -296,6 +307,7 @@ _SECTION_TYPES: dict[str, type] = {
     "vision": VisionConfig,
     "git": GitConfig,
     "monitor": MonitorConfig,
+    "journal": JournalConfig,
     "ui": UISettings,
 }
 

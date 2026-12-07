@@ -1046,9 +1046,18 @@ class EmbeddedService:
                 self._resume_monitors(paused, emit)
             self._firmware_lock.release()
         _log.info("embedded.firmware task=%s ok=%s seconds=%.1f", task, result.ok, result.duration)
+        # Enough for a journal entry, but never the output itself (it can be huge).
+        errors = result.errors
         self.events.publish(
             Topic.FIRMWARE_FINISHED, source=self.name, task=task, ok=result.ok,
             project=str(project.root), board=job.board, port=job.port, summary=result.summary,
+            tool=project.tool_name, cancelled=result.cancelled, timed_out=result.timed_out,
+            duration=result.duration, memory=result.memory.summary if result.memory else "",
+            error_count=len(errors), hint=result.hints[0] if result.hints else "",
+            errors=[
+                {"path": d.path, "line": d.line, "column": d.column, "message": d.message}
+                for d in errors[:10]
+            ],
         )
         return result
 

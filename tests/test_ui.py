@@ -902,10 +902,14 @@ class TestAssistantAgent:
             + _edit("rtl/counter.v", "    if (rst) q = 0;\n    else q = q + 1;",
                     "    if (rst) q <= 0;\n    else q <= q + 1;"),
         ]
+        from ecc.core.events import Topic
+
         target = blinky / "rtl" / "counter.v"
         dock = self._dock(ai, bus, blinky)
         written: list = []
         dock.files_changed.connect(written.append)
+        announced: list = []
+        subscription = bus.subscribe(Topic.AI_EDIT_APPLIED, announced.append)
         try:
             self._run(qapp, dock)
             assert len(seen) == 2
@@ -925,11 +929,21 @@ class TestAssistantAgent:
             assert "q <= q + 1;" in target.read_text(encoding="utf-8")
             assert card.state.text() == "Applied"
             assert written == [[str(target)]]
+            # The journal hears about it: which reply, what was asked and why.
+            [applied] = announced
+            assert applied.get("path") == "rtl/counter.v" and applied.get("action") == "applied"
+            assert (applied.get("added"), applied.get("removed")) == (2, 2)
+            assert applied.get("request") == "Fix the counter"
+            assert "non-blocking" in applied.get("explanation")
+            assert len(applied.get("reply")) == 8
 
             card.undo_button.click()
             assert target.read_text(encoding="utf-8") == COUNTER
             assert len(written) == 2
+            assert announced[1].get("action") == "undone"
+            assert announced[1].get("reply") == applied.get("reply")
         finally:
+            subscription.unsubscribe()
             dock.dispose()
             dock.deleteLater()
 
@@ -1312,3 +1326,189 @@ def test_the_panel_appears_only_when_something_runs(qapp, embedded, loaded, bus,
     finally:
         widget.dispose()
         widget.deleteLater()
+
+
+# ================================================================== journal
+@pytest.fixture
+def journal_folder(tmp_path):
+    root = tmp_path / "robot"
+    root.mkdir()
+    return root
+
+
+def _journal_service(bus, root):
+    from types import SimpleNamespace
+
+    from ecc.modules.journal.service import JournalService
+
+    class _Container:
+        def get(self, name):
+            return SimpleNamespace(project_root=root) if name == "workspace" and root else None
+
+    service = JournalService(_Container(), bus)
+    service.start()
+    return service
+
+
+class TestJournalPanel:
+    def _panel(self, service, bus, root):
+        from ecc.modules.journal.panel import JournalPanel
+
+        panel = JournalPanel(service, bus, project_root=lambda: root)
+        panel.show()
+        return panel
+
+    def test_an_empty_journal_explains_itself_and_takes_a_note(self, qapp, bus, journal_folder):
+        service = _journal_service(bus, journal_folder)
+        panel = self._panel(service, bus, journal_folder)
+        try:
+            assert "No entries yet" in panel.view.toPlainText()
+            assert "JOURNAL.md in robot" in panel.where.text()
+            assert not panel.add_button.isEnabled()
+            panel.note.setPlainText("Swapped the motor driver")
+            assert panel.add_button.isEnabled()
+            panel.add_button.click()
+            text = (journal_folder / "JOURNAL.md").read_text(encoding="utf-8")
+            assert "· Note\n" in text and "Swapped the motor driver" in text
+            assert [e.body for e in panel.entries] == ["Swapped the motor driver"]
+            assert panel.note.toPlainText() == "" and "Added at" in panel.status.text()
+            assert "Swapped the motor driver" in panel.view.toPlainText()
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+            service.stop()
+
+    def test_without_a_folder_nothing_can_be_written(self, qapp, bus):
+        service = _journal_service(bus, None)
+        panel = self._panel(service, bus, None)
+        try:
+            assert "Open a folder" in panel.where.text()
+            assert not panel.note.isEnabled() and not panel.open_button.isEnabled()
+            assert panel.add_note() is False and panel.open_file() is False
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+            service.stop()
+
+    def test_newest_first_and_filtered_by_kind(self, qapp, bus, journal_folder):
+        service = _journal_service(bus, journal_folder)
+        service.add_note("first")
+        service.record_firmware({"task": "upload", "ok": True, "board": "Uno", "port": "COM6"})
+        service.add_note("second")
+        panel = self._panel(service, bus, journal_folder)
+        try:
+            assert [e.kind for e in panel.visible_entries()] == ["note", "upload", "note"]
+            panel.set_filter("note")
+            assert [e.body for e in panel.visible_entries()] == ["second", "first"]
+            assert "Upload OK" not in panel.view.toPlainText()
+            panel.set_filter("build")
+            assert "Nothing of this kind yet" in panel.view.toPlainText()
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+            service.stop()
+
+    def test_ctrl_enter_adds_the_note(self, qapp, bus, journal_folder):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        service = _journal_service(bus, journal_folder)
+        panel = self._panel(service, bus, journal_folder)
+        try:
+            panel.note.setPlainText("quick one")
+            QTest.keyClick(panel.note, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+            assert [e.body for e in service.entries()] == ["quick one"]
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+            service.stop()
+
+    def test_entries_written_on_a_worker_thread_appear(self, qapp, bus, journal_folder):
+        import threading
+
+        from ecc.core.events import Topic
+
+        service = _journal_service(bus, journal_folder)
+        panel = self._panel(service, bus, journal_folder)
+        try:
+            thread = threading.Thread(target=lambda: bus.publish(
+                Topic.FIRMWARE_FINISHED, task="build", ok=True, board="Uno", project=str(journal_folder),
+            ))
+            thread.start()
+            thread.join()
+            assert _wait(qapp, lambda: len(panel.entries) == 1)
+            assert "Build OK · Uno" in panel.view.toPlainText()
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+            service.stop()
+
+    def test_open_file_creates_it_with_its_heading(self, qapp, bus, journal_folder):
+        from ecc.modules.journal.service import HEADER
+
+        service = _journal_service(bus, journal_folder)
+        panel = self._panel(service, bus, journal_folder)
+        opened: list = []
+        panel.open_requested.connect(opened.append)
+        try:
+            assert panel.open_file()
+            assert opened == [str(journal_folder / "JOURNAL.md")]
+            assert (journal_folder / "JOURNAL.md").read_text(encoding="utf-8") == HEADER
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+            service.stop()
+
+
+class TestIDEJournal:
+    def test_a_build_lands_in_the_journal_panel(self, qapp, embedded, loaded, bus, sketch):
+        import importlib
+
+        loaded.require("workspace").open_folder(sketch)
+        widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+        widget.show()
+        try:
+            widget.toggle_journal(True)
+            panel = widget.journal
+            assert panel is not None and panel.isVisible() and widget.journal_toggle.isChecked()
+            assert widget.splitter.indexOf(panel) >= 0
+            assert widget.show_firmware()
+            widget.firmware.board_combo.setCurrentIndex(widget.firmware.board_combo.findData("uno"))
+            assert widget.build_firmware() == ""
+            assert _wait(qapp, lambda: len(panel.entries) == 1, timeout=20)
+            assert panel.entries[0].title == "Build OK · Arduino Uno"
+            assert "Build OK · Arduino Uno" in (sketch / "JOURNAL.md").read_text(encoding="utf-8")
+            panel.close_button.click()
+            assert panel.isHidden() and not widget.journal_toggle.isChecked()
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+    def test_add_a_note_and_open_the_file_from_the_ide(self, qapp, loaded, bus, blinky):
+        import importlib
+
+        from ecc.core.events import Topic
+
+        loaded.require("workspace").open_folder(blinky)
+        widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+        widget.show()
+        runs: list = []
+        subscription = bus.subscribe(Topic.CODE_RUN_STARTED, runs.append)
+        try:
+            assert widget.open_journal_file()
+            assert widget.journal.isHidden()  # opening the file does not need the panel
+            assert widget._active.endswith("JOURNAL.md")
+            widget.add_journal_note()
+            assert widget.journal.isVisible()
+            widget.journal.note.setPlainText("Checked the clock with a scope")
+            widget.journal.note.setFocus()
+            from PySide6.QtCore import Qt
+            from PySide6.QtTest import QTest
+
+            QTest.keyClick(widget.journal.note, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+            assert any("scope" in e.body for e in widget.journal.entries)
+            assert runs == []  # Ctrl+Enter in the note box adds the note, never runs the file
+        finally:
+            subscription.unsubscribe()
+            widget.dispose()
+            widget.deleteLater()

@@ -518,3 +518,292 @@ class TestAppBootstrap:
         args = parse_args([])
         assert args.log_level == "INFO"
         assert args.profile is None
+
+
+# ------------------------------------------------------------ editor assistant
+GOOD_ROUTER_KEY = "sk-assistant-test-key-0001"
+VERILOG = (
+    "module blink(input clk, output reg led);\n"
+    "  always @(posedge clk) led <= ~led;\n"
+    "endmodule\n"
+)
+
+
+def _chat_server():
+    """A local router that records each chat request and streams a two-chunk answer."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    seen: list[dict] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802 - http.server API
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            seen.append(body)
+            lines = [
+                {"choices": [{"delta": {"content": "Looks "}}]},
+                {"choices": [{"delta": {"content": "fine."}}],
+                 "usage": {"prompt_tokens": 11, "completion_tokens": 3}},
+            ]
+            payload = "".join(f"data: {json.dumps(item)}\n\n" for item in lines) + "data: [DONE]\n\n"
+            raw = payload.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def log_message(self, *_args):
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, seen
+
+
+@pytest.fixture
+def assistant_ai(loaded, monkeypatch):
+    """The real AI service pointed at a local fake router (key kept in the environment)."""
+    server, seen = _chat_server()
+    url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+    monkeypatch.setenv("ECC_SECRET_ROUTER_API_KEY", GOOD_ROUTER_KEY)
+    monkeypatch.setenv("ECC_ROUTER_URL", url)
+    ai = loaded.require("ai")
+    monkeypatch.setattr(ai.ai_config, "router_url", url, raising=False)
+    monkeypatch.setattr(ai.ai_config, "default_model", "test-model", raising=False)
+    monkeypatch.setattr(ai.ai_config, "default_provider", "router", raising=False)
+    yield ai, seen
+    server.shutdown()
+    server.server_close()
+
+
+def _wait(qapp, condition, timeout=8.0):
+    import time
+
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and not condition():
+        qapp.processEvents()
+        time.sleep(0.01)
+    return condition()
+
+
+class TestAssistantDock:
+    def _dock(self, ai, bus, snapshot):
+        from ecc.modules.ai.dock import AssistantDock
+
+        dock = AssistantDock(ai, bus, lambda: snapshot)
+        dock.show()
+        return dock
+
+    def test_chips_follow_language_and_selection(self, qapp, assistant_ai, bus):
+        from ecc.modules.ai.assistant import EditorSnapshot
+
+        ai, _ = assistant_ai
+        state = {"snap": EditorSnapshot(path="a.v", text=VERILOG, language="verilog")}
+        from ecc.modules.ai.dock import AssistantDock
+
+        dock = AssistantDock(ai, bus, lambda: state["snap"])
+        try:
+            names = {b.objectName() for b in dock._chip_buttons()}
+            assert "aiAssistantChip_hdl_review" in names
+            assert "aiAssistantChip_fix" not in names
+            state["snap"] = EditorSnapshot(
+                path="a.py", text="x = 1", language="python",
+                selection_text="x = 1", selection_start=1, selection_end=1,
+            )
+            dock.refresh_context()
+            names = {b.objectName() for b in dock._chip_buttons()}
+            assert "aiAssistantChip_fix" in names
+            assert "aiAssistantChip_hdl_review" not in names
+            assert "Sees: a.py" in dock.sees.text()
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_banner_shows_until_a_router_is_configured(self, qapp, loaded, bus, monkeypatch):
+        from ecc.modules.ai.assistant import EditorSnapshot
+
+        monkeypatch.delenv("ECC_SECRET_ROUTER_API_KEY", raising=False)
+        ai = loaded.require("ai")
+        monkeypatch.setattr(ai.ai_config, "router_url", "", raising=False)
+        dock = self._dock(ai, bus, EditorSnapshot())
+        try:
+            assert not dock.banner.isHidden()
+            asked = []
+            dock.connect_requested.connect(lambda: asked.append(True))
+            dock.banner_button.click()
+            assert asked
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_question_streams_an_answer_and_sends_scrubbed_context(self, qapp, assistant_ai, bus):
+        from ecc.modules.ai.assistant import EDITOR_SYSTEM_PROMPT, EditorSnapshot
+
+        ai, seen = assistant_ai
+        code = VERILOG + '// WiFi.begin("Home", "hunter2hunter2");\n'
+        dock = self._dock(ai, bus, EditorSnapshot(path="blink.v", text=code, language="verilog"))
+        try:
+            assert dock.banner.isHidden()
+            dock.ask("Review this")
+            assert dock.busy
+            assert _wait(qapp, lambda: not dock.busy), dock.status.text()
+            assert dock.status.text() == "14 tokens"
+            assert len(dock.transcript.bubbles()) == 2
+
+            assert len(seen) == 1
+            request = seen[0]
+            assert request["messages"][0]["role"] == "system"
+            assert EDITOR_SYSTEM_PROMPT in request["messages"][0]["content"]
+            sent = json_text(request)
+            assert "module blink" in sent  # the file went along
+            assert "hunter2hunter2" not in sent  # the password did not
+            assert GOOD_ROUTER_KEY not in sent
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_chip_asks_its_prompt(self, qapp, assistant_ai, bus):
+        from ecc.modules.ai.assistant import QUICK_ACTIONS, EditorSnapshot
+
+        ai, seen = assistant_ai
+        dock = self._dock(ai, bus, EditorSnapshot(path="blink.v", text=VERILOG, language="verilog"))
+        try:
+            chip = next(b for b in dock._chip_buttons() if b.objectName() == "aiAssistantChip_hdl_review")
+            chip.click()
+            assert _wait(qapp, lambda: not dock.busy)
+            prompt = next(a.prompt for a in QUICK_ACTIONS if a.key == "hdl_review")
+            assert prompt in json_text(seen[0])
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_file_switch_leaves_the_file_out(self, qapp, assistant_ai, bus):
+        from ecc.modules.ai.assistant import EditorSnapshot
+
+        ai, seen = assistant_ai
+        dock = self._dock(ai, bus, EditorSnapshot(path="blink.v", text=VERILOG, language="verilog"))
+        try:
+            dock.include_file.setChecked(False)
+            assert "no file" in dock.sees.text()
+            dock.ask("Hello")
+            assert _wait(qapp, lambda: not dock.busy)
+            assert "module blink" not in json_text(seen[0])
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_failure_is_shown_not_swallowed(self, qapp, loaded, bus, monkeypatch):
+        from ecc.modules.ai.assistant import EditorSnapshot
+
+        server, _seen = _chat_server()
+        url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+        server.shutdown()
+        server.server_close()  # nothing listens any more
+        monkeypatch.setenv("ECC_SECRET_ROUTER_API_KEY", GOOD_ROUTER_KEY)
+        monkeypatch.setenv("ECC_ROUTER_URL", url)
+        ai = loaded.require("ai")
+        monkeypatch.setattr(ai.ai_config, "router_url", url, raising=False)
+        monkeypatch.setattr(ai.ai_config, "default_model", "test-model", raising=False)
+        monkeypatch.setattr(ai.ai_config, "default_provider", "router", raising=False)
+        dock = self._dock(ai, bus, EditorSnapshot(path="a.v", text=VERILOG, language="verilog"))
+        try:
+            dock.ask("Hi")
+            assert _wait(qapp, lambda: not dock.busy, timeout=30)
+            assert dock.status.text()
+            assert dock.status.text() != "0 tokens"
+            assert not dock.busy
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_new_chat_starts_a_fresh_conversation(self, qapp, assistant_ai, bus):
+        from ecc.modules.ai.assistant import EditorSnapshot
+
+        ai, _ = assistant_ai
+        dock = self._dock(ai, bus, EditorSnapshot(path="a.v", text=VERILOG, language="verilog"))
+        try:
+            dock.ask("One")
+            assert _wait(qapp, lambda: not dock.busy)
+            first = dock._conversation_id
+            dock.new_chat()
+            assert dock.transcript.bubbles() == []
+            dock.ask("Two")
+            assert _wait(qapp, lambda: not dock.busy)
+            assert dock._conversation_id not in (None, first)
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+
+def json_text(request: dict) -> str:
+    import json
+
+    return json.dumps(request)
+
+
+class TestIDEAssistant:
+    def _widget(self, loaded, bus, tmp_path):
+        import importlib
+
+        ide = importlib.import_module("ecc.modules.ide")
+        widget = ide.create_view(loaded, bus)
+        widget.show()
+        return widget
+
+    def test_toggle_builds_and_shows_the_panel(self, qapp, assistant_ai, loaded, bus, tmp_path):
+        widget = self._widget(loaded, bus, tmp_path)
+        try:
+            assert widget.assistant is None
+            widget.assistant_toggle.setChecked(True)
+            assert widget.assistant is not None and not widget.assistant.isHidden()
+            widget.assistant_toggle.setChecked(False)
+            assert widget.assistant.isHidden()
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+    def test_snapshot_reports_file_language_and_selected_lines(self, qapp, loaded, bus, tmp_path):
+        from PySide6.QtGui import QTextCursor
+
+        source = tmp_path / "blink.v"
+        source.write_text(VERILOG, encoding="utf-8")
+        widget = self._widget(loaded, bus, tmp_path)
+        try:
+            assert not widget.editor_snapshot().has_file
+            assert widget.open_path(str(source))
+            snap = widget.editor_snapshot()
+            assert snap.path.endswith("blink.v")
+            assert snap.language == "verilog"
+            assert "module blink" in snap.text
+            assert not snap.has_selection
+
+            editor = widget.current_editor
+            cursor = editor.textCursor()
+            cursor.setPosition(editor.document().findBlockByNumber(1).position())
+            cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor)
+            editor.setTextCursor(cursor)
+            snap = widget.editor_snapshot()
+            assert snap.has_selection
+            assert (snap.selection_start, snap.selection_end) == (2, 2)
+            assert "posedge clk" in snap.selection_text
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+    def test_panel_follows_the_active_file(self, qapp, assistant_ai, loaded, bus, tmp_path):
+        source = tmp_path / "blink.v"
+        source.write_text(VERILOG, encoding="utf-8")
+        widget = self._widget(loaded, bus, tmp_path)
+        try:
+            widget.assistant_toggle.setChecked(True)
+            assert widget.open_path(str(source))
+            assert _wait(qapp, lambda: "blink.v" in widget.assistant.sees.text())
+            assert any(
+                b.objectName() == "aiAssistantChip_hdl_review"
+                for b in widget.assistant._chip_buttons()
+            )
+        finally:
+            widget.dispose()
+            widget.deleteLater()

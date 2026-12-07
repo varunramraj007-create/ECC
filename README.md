@@ -111,6 +111,17 @@ commits (including ones that were later "removed") contain your saved router
 address or key, key-shaped secrets, or files such as `.env`. CI runs the same
 check for key shapes on every push.
 
+### Assistant in the editor
+
+Press **Assistant** in the editor toolbar (Ctrl+Shift+J) to open a chat panel
+beside your code. Ask anything, or use the one-click actions: *Explain*,
+*Find bugs*, *Fix selection*, *Simplify*, and for Verilog, SystemVerilog and
+VHDL files *HDL review* and *Testbench*. The panel says what it will send (the
+open file, the selected lines) and you can switch either off. Before anything
+is sent, credentials in the file - keys, tokens, Wi-Fi passwords - are replaced
+by `<redacted>`. The assistant cannot run a simulator or compiler, so it will
+tell you what to run (iverilog, verilator, ghdl) rather than claim code works.
+
 ## License
 
 MIT

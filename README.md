@@ -122,6 +122,15 @@ is sent, credentials in the file - keys, tokens, Wi-Fi passwords - are replaced
 by `<redacted>`. The assistant cannot run a simulator or compiler, so it will
 tell you what to run (iverilog, verilator, ghdl) rather than claim code works.
 
+**Agent mode** (switch at the top of the panel, once a folder is open) lets the
+AI work on the whole folder: it reads the files it needs and proposes changes.
+Each change appears as a diff with **Apply** and **Reject**; nothing is written
+until you apply it, and an applied change can be undone. It never reads or
+changes `.env`, key files or anything under `.git`, files are scrubbed of
+credentials before they are sent, and a file with unsaved edits in the editor
+is left alone until you save it. Every request it makes shows up in the AI
+**Usage** tab.
+
 ## License
 
 MIT

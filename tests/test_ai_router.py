@@ -256,3 +256,24 @@ class TestRouterDialog:
         assert dialog.warning.text() == ""
         dialog.skip()
         assert dialog.outcome == "skipped"
+
+
+# ------------------------------------------------------------- model limits
+def test_router_models_get_the_router_context_window(ai: AIService):
+    from ecc.modules.ai.providers import model_info
+
+    ai.ai_config.default_provider = "router"
+    assert ai.context_window("claude-all-mix") == 32_768  # not the generic 8k
+    assert ai.context_window("gpt-4o") == model_info("gpt-4o").context_window
+    ai.ai_config.router_context_window = 65_536
+    assert ai.context_window("vendor/some-model") == 65_536
+    ai.ai_config.default_provider = "openai"
+    assert ai.context_window("vendor/some-model") == 8_192
+
+
+def test_the_agent_may_write_longer_replies(ai: AIService):
+    ai.ai_config.default_provider = "router"
+    assert ai._max_tokens("claude-all-mix", "chat") == 2_048
+    assert ai._max_tokens("claude-all-mix", "agent") == 8_192
+    ai.ai_config.agent_max_tokens = 100_000
+    assert ai._max_tokens("claude-all-mix", "agent") == 32_768 // 4  # never past a quarter of the window

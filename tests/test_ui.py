@@ -529,8 +529,12 @@ VERILOG = (
 )
 
 
-def _chat_server():
-    """A local router that records each chat request and streams a two-chunk answer."""
+def _chat_server(script: list[str] | None = None):
+    """A local router that records each chat request and streams a two-chunk answer.
+
+    With a *script*, each request is answered with the next text from it
+    (``server.script`` can be extended later); once it runs out, "Looks fine.".
+    """
     import json
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -541,9 +545,11 @@ def _chat_server():
         def do_POST(self):  # noqa: N802 - http.server API
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             seen.append(body)
+            text = self.server.script.pop(0) if self.server.script else "Looks fine."
+            half = len(text) // 2
             lines = [
-                {"choices": [{"delta": {"content": "Looks "}}]},
-                {"choices": [{"delta": {"content": "fine."}}],
+                {"choices": [{"delta": {"content": text[:half]}}]},
+                {"choices": [{"delta": {"content": text[half:]}}],
                  "usage": {"prompt_tokens": 11, "completion_tokens": 3}},
             ]
             payload = "".join(f"data: {json.dumps(item)}\n\n" for item in lines) + "data: [DONE]\n\n"
@@ -558,14 +564,24 @@ def _chat_server():
             return
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.script = list(script or [])
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, seen
 
 
 @pytest.fixture
-def assistant_ai(loaded, monkeypatch):
-    """The real AI service pointed at a local fake router (key kept in the environment)."""
+def fake_router():
+    """The local router; tests can queue replies on ``server.script``."""
     server, seen = _chat_server()
+    yield server, seen
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def assistant_ai(loaded, monkeypatch, fake_router):
+    """The real AI service pointed at a local fake router (key kept in the environment)."""
+    server, seen = fake_router
     url = f"http://127.0.0.1:{server.server_address[1]}/v1"
     monkeypatch.setenv("ECC_SECRET_ROUTER_API_KEY", GOOD_ROUTER_KEY)
     monkeypatch.setenv("ECC_ROUTER_URL", url)
@@ -573,9 +589,7 @@ def assistant_ai(loaded, monkeypatch):
     monkeypatch.setattr(ai.ai_config, "router_url", url, raising=False)
     monkeypatch.setattr(ai.ai_config, "default_model", "test-model", raising=False)
     monkeypatch.setattr(ai.ai_config, "default_provider", "router", raising=False)
-    yield ai, seen
-    server.shutdown()
-    server.server_close()
+    return ai, seen
 
 
 def _wait(qapp, condition, timeout=8.0):
@@ -804,6 +818,225 @@ class TestIDEAssistant:
                 b.objectName() == "aiAssistantChip_hdl_review"
                 for b in widget.assistant._chip_buttons()
             )
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+
+# ---------------------------------------------------------------- folder agent
+COUNTER = (
+    "module counter(input clk, input rst, output reg [3:0] q);\n"
+    "  always @(posedge clk) begin\n"
+    "    if (rst) q = 0;\n"
+    "    else q = q + 1;\n"
+    "  end\n"
+    "endmodule\n"
+)
+
+
+def _edit(path: str, search: str, replace: str) -> str:
+    return f'<edit path="{path}">\n<<<<<<< SEARCH\n{search}\n=======\n{replace}\n>>>>>>> REPLACE\n</edit>'
+
+
+def _shown_text(dock) -> str:
+    """Everything the transcript displays, as plain text."""
+    from PySide6.QtWidgets import QLabel, QTextBrowser
+
+    host = dock.transcript.host
+    parts = [w.toPlainText() for w in host.findChildren(QTextBrowser)]
+    parts += [w.text() for w in host.findChildren(QLabel)]
+    return "\n".join(parts)
+
+
+@pytest.fixture
+def blinky(tmp_path):
+    root = tmp_path / "blinky"
+    (root / "rtl").mkdir(parents=True)
+    (root / "rtl" / "counter.v").write_text(COUNTER, encoding="utf-8")
+    (root / "rtl" / "top.v").write_text("module top; endmodule\n", encoding="utf-8")
+    return root
+
+
+class TestAssistantAgent:
+    def _dock(self, ai, bus, root, *, unsaved=lambda _p: False):
+        from ecc.modules.ai.assistant import EditorSnapshot
+        from ecc.modules.ai.dock import AssistantDock
+
+        path = str(root / "rtl" / "counter.v") if root else "counter.v"
+        snap = EditorSnapshot(path=path, text=COUNTER, language="verilog")
+        dock = AssistantDock(
+            ai, bus, lambda: snap, project_root=lambda: str(root) if root else None,
+            has_unsaved=unsaved,
+        )
+        dock.show()
+        return dock
+
+    def _run(self, qapp, dock, question="Fix the counter"):
+        dock.set_agent_mode(True)
+        dock.ask(question)
+        assert _wait(qapp, lambda: not dock.busy, timeout=20), dock.status.text()
+
+    def test_agent_mode_needs_an_open_folder(self, qapp, assistant_ai, bus, blinky):
+        ai, _ = assistant_ai
+        without = self._dock(ai, bus, None)
+        with_folder = self._dock(ai, bus, blinky)
+        try:
+            assert not without.mode_agent.isEnabled()
+            assert "Open a folder" in without.mode_agent.toolTip()
+            assert with_folder.mode_agent.isEnabled()
+            with_folder.set_agent_mode(True)
+            assert "Agent: reads files in blinky" in with_folder.sees.text()
+            names = {b.objectName() for b in with_folder._chip_buttons()}
+            assert {"aiAssistantChip_agent_fix", "aiAssistantChip_agent_testbench"} <= names
+        finally:
+            for dock in (without, with_folder):
+                dock.dispose()
+                dock.deleteLater()
+
+    def test_reads_proposes_and_writes_only_when_applied(self, qapp, assistant_ai, fake_router, bus, blinky):
+        ai, seen = assistant_ai
+        server, _ = fake_router
+        server.script += [
+            'I need the counter first.\n<read path="rtl/counter.v"/>',
+            "Clocked logic should use non-blocking assignments.\n"
+            + _edit("rtl/counter.v", "    if (rst) q = 0;\n    else q = q + 1;",
+                    "    if (rst) q <= 0;\n    else q <= q + 1;"),
+        ]
+        target = blinky / "rtl" / "counter.v"
+        dock = self._dock(ai, bus, blinky)
+        written: list = []
+        dock.files_changed.connect(written.append)
+        try:
+            self._run(qapp, dock)
+            assert len(seen) == 2
+            assert "rtl/top.v" in json_text(seen[0])  # the project map went first
+            assert "module counter" in json_text(seen[1])  # then the file it asked for
+            assert seen[0]["max_tokens"] > 2048  # the agent may write long replies
+            [card] = dock.cards
+            assert card.change.path == "rtl/counter.v"
+            assert "+    if (rst) q <= 0;" in card.diff.toPlainText()
+            shown = _shown_text(dock)
+            assert "Reading `rtl/counter.v`" in shown
+            assert "<read" not in shown and "SEARCH" not in shown
+            assert "1 change to review" in dock.status.text()
+            assert target.read_text(encoding="utf-8") == COUNTER  # nothing written yet
+
+            card.apply_button.click()
+            assert "q <= q + 1;" in target.read_text(encoding="utf-8")
+            assert card.state.text() == "Applied"
+            assert written == [[str(target)]]
+
+            card.undo_button.click()
+            assert target.read_text(encoding="utf-8") == COUNTER
+            assert len(written) == 2
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_unsaved_edits_block_the_write(self, qapp, assistant_ai, fake_router, bus, blinky):
+        ai, _ = assistant_ai
+        server, _ = fake_router
+        server.script.append(_edit("rtl/counter.v", "q = 0;", "q <= 0;"))
+        dock = self._dock(ai, bus, blinky, unsaved=lambda _path: True)
+        try:
+            self._run(qapp, dock)
+            [card] = dock.cards
+            card.apply_button.click()
+            assert "unsaved" in card.state.text()
+            assert card.change.status == "proposed"
+            assert (blinky / "rtl" / "counter.v").read_text(encoding="utf-8") == COUNTER
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_apply_all_and_reject(self, qapp, assistant_ai, fake_router, bus, blinky):
+        ai, _ = assistant_ai
+        server, _ = fake_router
+        server.script.append(
+            _edit("rtl/counter.v", "q = 0;", "q <= 0;")
+            + _edit("rtl/top.v", "module top; endmodule", "module top(); endmodule")
+            + '<create path="sim/counter_tb.v">\nmodule counter_tb; endmodule\n</create>'
+        )
+        dock = self._dock(ai, bus, blinky)
+        try:
+            self._run(qapp, dock)
+            assert len(dock.cards) == 3
+            assert dock.apply_all_button.text() == "Apply all (3)"
+            dock.cards[1].reject_button.click()
+            assert dock.cards[1].change.status == "rejected"
+            assert dock.apply_all_button.text() == "Apply all (2)"
+            dock.apply_all_button.click()
+            assert "q <= 0;" in (blinky / "rtl" / "counter.v").read_text(encoding="utf-8")
+            assert (blinky / "rtl" / "top.v").read_text(encoding="utf-8") == "module top; endmodule\n"
+            assert (blinky / "sim" / "counter_tb.v").exists()
+            assert dock.apply_all_button.isHidden()
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+    def test_agent_requests_show_in_the_ledger(self, qapp, assistant_ai, fake_router, bus, blinky):
+        ai, _ = assistant_ai
+        server, _ = fake_router
+        server.script += ['<read path="rtl/counter.v"/>', "It looks correct."]
+        dock = self._dock(ai, bus, blinky)
+        try:
+            self._run(qapp, dock, "Review")
+            assert dock.cards == []
+            assert "no changes" in dock.status.text()
+            assert ai.token_usage()["by_feature"]["Folder agent"]["requests"] == 2
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+
+class TestIDEAgent:
+    def test_applied_change_reloads_the_open_tab(self, qapp, assistant_ai, fake_router, loaded, bus, blinky):
+        import importlib
+
+        server, _ = fake_router
+        server.script.append(_edit("rtl/counter.v", "q = 0;", "q <= 0;"))
+        loaded.require("workspace").open_folder(blinky)
+        widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+        widget.show()
+        target = blinky / "rtl" / "counter.v"
+        try:
+            assert widget.open_path(str(target))
+            widget.assistant_toggle.setChecked(True)
+            dock = widget.assistant
+            assert dock.mode_agent.isEnabled()
+            dock.set_agent_mode(True)
+            dock.ask("Fix the reset")
+            assert _wait(qapp, lambda: not dock.busy, timeout=20), dock.status.text()
+            [card] = dock.cards
+
+            editor = widget.current_editor
+            editor.insertPlainText("// typing ")
+            assert widget.has_unsaved_edits(str(target))
+            card.apply_button.click()
+            assert "unsaved" in card.state.text()  # the user's typing wins
+
+            editor.undo()
+            assert widget.save_current()
+            card.apply_button.click()
+            assert card.change.status == "applied"
+            assert _wait(qapp, lambda: "q <= 0;" in editor.toPlainText())
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+    def test_closing_the_folder_leaves_agent_mode(self, qapp, assistant_ai, loaded, bus, blinky):
+        import importlib
+
+        workspace = loaded.require("workspace")
+        workspace.open_folder(blinky)
+        widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+        widget.show()
+        try:
+            widget.assistant_toggle.setChecked(True)
+            widget.assistant.set_agent_mode(True)
+            workspace.close_project()
+            assert _wait(qapp, lambda: not widget.assistant.agent_mode)
+            assert not widget.assistant.mode_agent.isEnabled()
         finally:
             widget.dispose()
             widget.deleteLater()

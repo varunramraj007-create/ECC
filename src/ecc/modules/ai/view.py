@@ -459,6 +459,12 @@ class TranscriptView(QScrollArea):
         self._clear_empty()
         return self._insert(self._wire(MessageBubble(role, content)))
 
+    def add_widget(self, widget: QWidget) -> QWidget:
+        """Append any widget (a note, a proposed change) to the conversation."""
+        self._clear_empty()
+        self._insert(widget)  # type: ignore[arg-type] - any widget fits the layout
+        return widget
+
     def start_stream(self) -> MessageBubble:
         """Append the placeholder the stream will fill in."""
         self._clear_empty()

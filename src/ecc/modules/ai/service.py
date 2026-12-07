@@ -41,6 +41,7 @@ from ecc.data.repositories.ai import (
 )
 
 from . import prompts as prompt_lib
+from . import router as router_lib
 from .context import ContextBuilder, ContextRequest, estimate_tokens
 from .providers import (
     CancellationToken,
@@ -97,14 +98,22 @@ class AIService:
         self._lock = threading.RLock()
         self._started = False
         self._subs = [
-            self.events.subscribe(
-                Topic.AI_CREDENTIALS_CHANGED, lambda _event: self.registry.invalidate()
-            )
+            self.events.subscribe(Topic.AI_CREDENTIALS_CHANGED, self.on_credentials_changed)
         ]
 
     def on_credentials_changed(self, _event: Any = None) -> None:
-        """Drop cached provider verdicts after a credential or endpoint change."""
+        """Drop cached provider verdicts and instances after a credential or endpoint change.
+
+        Instances go too: a provider reads its address and key once, so a
+        cached one would keep talking to the old router.
+        """
         self.registry.invalidate()
+        with self._lock:
+            stale, self._providers = list(self._providers.values()), {}
+        for provider in stale:
+            close = getattr(provider, "close", None)
+            if callable(close):
+                close()
 
     # ------------------------------------------------------------- lifecycle
     def start(self) -> None:
@@ -152,6 +161,61 @@ class AIService:
     def provider_status(self) -> list[dict[str, Any]]:
         """One row per provider for the model chooser's tooltip and settings."""
         return self.registry.describe(self.credentials)
+
+    # ---------------------------------------------------------------- router
+    def router_settings(self) -> dict[str, Any]:
+        """What the router dialog and the folder gate need to know."""
+        key = (self.credentials.get(router_lib.ROUTER_KEY_NAME) or "") if self.credentials else ""
+        url = str(getattr(self.ai_config, "router_url", "") or "")
+        return {
+            "url": url,
+            "has_key": bool(key.strip()),
+            "configured": bool(url and key.strip()),
+            "required": bool(getattr(self.ai_config, "router_required", True)),
+            "model": str(getattr(self.ai_config, "default_model", "") or ""),
+        }
+
+    def check_router(self, url: str | None = None, key: str | None = None) -> router_lib.RouterCheck:
+        """Test a router connection.  A missing address or key means the saved one."""
+        url = url if url is not None else self.router_settings()["url"]
+        return router_lib.check_connection(url, self._router_key(key))
+
+    def _router_key(self, typed: str | None) -> str:
+        """The key to use: what was typed, else the one already saved."""
+        return (typed or "").strip() or (self.credentials.get(router_lib.ROUTER_KEY_NAME) or "")
+
+    def configure_router(
+        self, url: str, key: str | None = None, *, model: str = ""
+    ) -> router_lib.RouterCheck:
+        """Check, then save, the router's address and key and make it the default provider.
+
+        Nothing is saved when the check fails, so a typo cannot replace a
+        working setup.  The key goes to the credential store, never to the
+        settings file.
+        """
+        from ecc.core.config import config_store
+
+        key = self._router_key(key)
+        check = router_lib.check_connection(url, key)
+        if not check.ok:
+            return check
+        self.credentials.set(router_lib.ROUTER_KEY_NAME, key)
+        self.ai_config.router_url = router_lib.normalise_router_url(url)
+        self.ai_config.default_provider = "router"
+        # A leftover default such as a vendor model may not exist on the router.
+        current = str(getattr(self.ai_config, "default_model", "") or "")
+        chosen = model or (current if current in check.models else "")
+        if not chosen and check.models:
+            chosen = check.models[0]
+        if chosen:
+            self.ai_config.default_model = chosen
+        config_store.save(self.config)
+        if self.events is not None:
+            self.events.publish(Topic.AI_CREDENTIALS_CHANGED, credential=router_lib.ROUTER_KEY_NAME)
+        else:  # pragma: no cover - the bus is always present
+            self.on_credentials_changed()
+        _log.info("ai.router_configured url=%s models=%d", self.ai_config.router_url, len(check.models))
+        return check
 
     def default_provider_name(self) -> str:
         """The configured provider, resolved to something that actually works."""

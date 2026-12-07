@@ -1107,6 +1107,61 @@ class OpenAIProvider(AIProvider):
         yield CompletionChunk(text="", done=True, usage=usage)
 
 
+class RouterProvider(OpenAIProvider):
+    """An OpenAI-compatible AI router such as 9Router.
+
+    The address is the user's own, so unlike the vendor providers it has no
+    default.  It is read from, in order: the ``base_url`` argument, the
+    ``ECC_ROUTER_URL`` environment variable, and ``ai.router_url`` in the
+    settings.  The key is the ``router_api_key`` credential.
+    """
+
+    name = "router"
+    display_name = "AI router"
+    key_name = "router_api_key"
+    base_url = ""
+    default_model = ""
+
+    def __init__(
+        self, credentials: Any = None, *, base_url: str = "", model: str = "", **kwargs: Any
+    ) -> None:
+        super().__init__(credentials, **kwargs)
+        ai_config = getattr(self.config, "ai", self.config) if self.config is not None else None
+        if ai_config is None:
+            from ecc.core.config import config_store
+
+            ai_config = config_store.load().ai
+        self.base_url = (
+            base_url or os.environ.get("ECC_ROUTER_URL") or getattr(ai_config, "router_url", "")
+        ).strip()
+        self.default_model = (model or getattr(ai_config, "default_model", "") or "").strip()
+        self._remote_models: tuple[str, ...] = ()
+
+    def available(self) -> bool:
+        """Usable only once both an address and a key are configured."""
+        return bool(self.base_url) and super().available()
+
+    @property
+    def models(self) -> tuple[ModelInfo, ...]:
+        names = self._remote_models or ((self.default_model,) if self.default_model else ())
+        return tuple(model_info(name) for name in names)
+
+    def list_remote_models(self) -> list[str]:
+        """Model ids the router offers, from its ``/models`` endpoint."""
+        response = self._http.get(
+            self.probe_url(), headers=self.auth_headers(), timeout=min(self.timeout, 20.0),
+            provider=self.name,
+        )
+        if response.status_code >= 400:
+            raise status_error(response.status_code, response.text, response.headers, self.name)
+        data = response.json(provider=self.name)
+        items = data.get("data", []) if isinstance(data, dict) else []
+        self._remote_models = tuple(
+            str(item.get("id")) for item in items if isinstance(item, dict) and item.get("id")
+        )
+        return list(self._remote_models)
+
+
 # ================================================================= Anthropic
 
 
@@ -1592,6 +1647,7 @@ class EchoProvider(AIProvider):
 #: name -> provider class.  ``credentials`` is injected by
 #: :meth:`ProviderRegistry.create`.
 PROVIDER_FACTORIES: dict[str, type[AIProvider]] = {
+    RouterProvider.name: RouterProvider,
     OpenAIProvider.name: OpenAIProvider,
     AnthropicProvider.name: AnthropicProvider,
     GeminiProvider.name: GeminiProvider,
@@ -1619,10 +1675,13 @@ PROVIDER_ALIASES: dict[str, str] = {
     "gpt4": OpenAIProvider.name,
     "claude": AnthropicProvider.name,
     "google": GeminiProvider.name,
+    "9router": RouterProvider.name,
+    "proxy": RouterProvider.name,
 }
 
 #: Preference order used by :meth:`ProviderRegistry.default_provider`.
 PROVIDER_PREFERENCE: tuple[str, ...] = (
+    "router",
     "openai",
     "anthropic",
     "gemini",

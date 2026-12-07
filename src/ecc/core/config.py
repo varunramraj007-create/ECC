@@ -82,6 +82,11 @@ class AIConfig:
     request_timeout: float = 120.0
     max_retries: int = 2
     send_telemetry: bool = False
+    #: Address of the OpenAI-compatible AI router (9Router or similar).  The
+    #: key is not stored here; it lives in the credential store.
+    router_url: str = ""
+    #: Ask for the router's address and key before a folder is opened.
+    router_required: bool = True
 
 
 @dataclass

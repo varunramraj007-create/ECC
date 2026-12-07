@@ -163,6 +163,28 @@ with **Run** and **Skip**; nothing runs until you click Run. If the build
 fails, its errors (with your home folder shortened to `~`) go back to the
 agent so it can propose a fix.
 
+## Project journal
+
+Each opened folder keeps a journal in `JOURNAL.md` at its top level, a plain
+markdown file that goes into git with your code. ECC adds to it by itself:
+
+- **Builds**: board, result, flash/RAM use, or the first errors and the hint.
+  Builds in a row are folded into one entry ("3 builds since 14:20: 2 failed,
+  1 OK") so the journal stays readable.
+- **Uploads**: board, port and result.
+- **AI edits you apply**: what you asked, what the agent said, and which files
+  changed (+/- lines). Undoing a change is recorded too.
+
+Press **Journal** (Ctrl+Shift+L) in the editor toolbar to read it newest first,
+filter it by kind, and add your own notes; Ctrl+Enter adds the note, stamped
+with the time and the git branch and commit. **Open file** opens `JOURNAL.md`
+in the editor, where you can write anything; ECC only adds to the end, and it
+never rewrites an entry you have changed. Paths are written relative to the
+folder (or with your home folder as `~`), so the file carries nothing specific
+to your PC. Each kind of automatic entry, and the file name, can be switched in
+the settings (`journal.record_builds`, `journal.record_uploads`,
+`journal.record_ai_edits`, `journal.file_name`).
+
 ## License
 
 MIT

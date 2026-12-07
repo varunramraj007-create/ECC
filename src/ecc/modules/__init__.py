@@ -79,6 +79,11 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("workspace", "Workspace", "", "register", "create_view", order=99,
                description="Open project, file tree and recent files",
                in_sidebar=False),
+    # Service-only: writes builds, uploads and AI edits into the open folder's
+    # JOURNAL.md.  The user reads it in the IDE's Journal panel.
+    ModuleSpec("journal", "Journal", "", "register", "create_view", order=100,
+               description="Project journal kept in the folder's JOURNAL.md",
+               requires_db=False, in_sidebar=False),
 )
 
 #: Modules that get a sidebar row, in order.  Everything in :data:`MODULES` is

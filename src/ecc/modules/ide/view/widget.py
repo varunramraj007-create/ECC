@@ -37,6 +37,7 @@ from ecc.modules.ai.dock import AssistantDock
 from ecc.modules.ai.service import AIService
 from ecc.modules.embedded.firmware_panel import FirmwarePanel
 from ecc.modules.ide.service import IDEService
+from ecc.modules.journal.panel import JournalPanel
 
 from ._common import PARAGRAPH_SEPARATOR, WATCH_INTERVAL_MS, _error
 from .editor import CodeEditor
@@ -151,6 +152,19 @@ class EditorWidget(QWidget):
         self.assistant_toggle.toggled.connect(self.toggle_assistant)
         self.addAction(self.assistant_toggle)
         self.toolbar.addAction(self.assistant_toggle)
+
+        self.journal: Any = None  # the Journal panel, built the first time it is opened
+        self.journal_toggle = QAction("Journal", self)
+        self.journal_toggle.setCheckable(True)
+        self.journal_toggle.setIcon(icon("format-justify-left", "#8b93a5"))
+        self.journal_toggle.setShortcut("Ctrl+Shift+L")
+        self.journal_toggle.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.journal_toggle.setToolTip(
+            "The folder's journal: builds, uploads, applied AI edits and your notes (Ctrl+Shift+L)"
+        )
+        self.journal_toggle.toggled.connect(self.toggle_journal)
+        self.addAction(self.journal_toggle)
+        self.toolbar.addAction(self.journal_toggle)
 
         self.recent_button = QToolButton(self)
         self.recent_button.setText("Recent")
@@ -351,6 +365,9 @@ class EditorWidget(QWidget):
             ("ide.firmware.build", "Firmware: Build", self.build_firmware, "Ctrl+Alt+B"),
             ("ide.firmware.upload", "Firmware: Upload to board", self.upload_firmware, "Ctrl+Alt+U"),
             ("ide.firmware.show", "Firmware: Show panel", self.show_firmware, ""),
+            ("ide.journal.show", "Journal: Show", lambda: self.toggle_journal(True), "Ctrl+Shift+L"),
+            ("ide.journal.note", "Journal: Add a note", self.add_journal_note, ""),
+            ("ide.journal.open", "Journal: Open JOURNAL.md", self.open_journal_file, ""),
         )
         for command_id, title, handler, shortcut in entries:
             registry.register(
@@ -846,8 +863,7 @@ class EditorWidget(QWidget):
             return
         self.assistant.setVisible(show)
         if show:
-            total = max(self.splitter.width(), 900)
-            self.splitter.setSizes([280 if self._sidebar.isVisible() else 0, total - 280 - 380, 380])
+            self._size_side_panels()
             self.assistant.refresh_banner()
             self.assistant.refresh_context()
             self.assistant.composer.input.setFocus()
@@ -879,6 +895,65 @@ class EditorWidget(QWidget):
         self.splitter.addWidget(self.assistant)
         self.splitter.setStretchFactor(2, 0)
         return True
+
+    def _size_side_panels(self) -> None:
+        """Give the explorer, the editor and each open side panel a sensible width."""
+        sizes = [0] * self.splitter.count()
+        total = max(self.splitter.width(), 900)
+        used = 0
+        for widget, width in ((self._sidebar, 280), (self.assistant, 380), (self.journal, 340)):
+            index = self.splitter.indexOf(widget) if widget is not None else -1
+            if index >= 0 and not widget.isHidden():
+                sizes[index] = width
+                used += width
+        sizes[self.splitter.indexOf(self._right)] = max(total - used, 320)
+        self.splitter.setSizes(sizes)
+
+    # ================================================================ journal
+
+    def toggle_journal(self, visible: bool | None = None) -> None:
+        """Show or hide the Journal panel, building it the first time."""
+        show = (not self.journal_toggle.isChecked()) if visible is None else bool(visible)
+        if show and self.journal is None and not self._build_journal():
+            show = False
+        if self.journal_toggle.isChecked() != show:
+            self.journal_toggle.blockSignals(True)
+            self.journal_toggle.setChecked(show)
+            self.journal_toggle.blockSignals(False)
+        if self.journal is None:
+            return
+        self.journal.setVisible(show)
+        if show:
+            self._size_side_panels()
+
+    def _build_journal(self) -> bool:
+        """Create the panel; ``False`` when this window has no journal service."""
+        service = self.container.get("journal") if self.container is not None else None
+        if service is None or not hasattr(service, "add_note"):
+            self.statusMessage.emit("The project journal is not available in this window.")
+            return False
+        self.journal = JournalPanel(
+            service, self.events, project_root=self._project_root, parent=self,
+        )
+        self.journal.open_requested.connect(self.open_path)
+        self.journal.close_requested.connect(lambda: self.toggle_journal(False))
+        self.splitter.addWidget(self.journal)
+        self.splitter.setStretchFactor(self.splitter.indexOf(self.journal), 0)
+        # Built hidden: "Open JOURNAL.md" needs the panel but not on screen.
+        self.journal.setVisible(False)
+        return True
+
+    def add_journal_note(self) -> None:
+        """Show the journal with the caret in its note box."""
+        self.toggle_journal(True)
+        if self.journal is not None:
+            self.journal.focus_note()
+
+    def open_journal_file(self) -> bool:
+        """Open JOURNAL.md in the editor (created with its heading if missing)."""
+        if self.journal is None and not self._build_journal():
+            return False
+        return self.journal.open_file()
 
     def has_unsaved_edits(self, path: str) -> bool:
         """True when *path* is open in a tab with unsaved changes."""
@@ -1268,6 +1343,8 @@ class EditorWidget(QWidget):
             self.assistant.dispose()
         if self.firmware is not None:
             self.firmware.dispose()
+        if self.journal is not None:
+            self.journal.dispose()
         self._flush_buffer()
         for subscription in self._subscriptions:
             try:

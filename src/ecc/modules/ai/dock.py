@@ -8,7 +8,10 @@ Two modes:
 * **Agent** - the folder agent (:mod:`ecc.modules.ai.agent`): it reads files
   of the open folder as it needs them and proposes changes.  Each change is a
   card with a diff and **Apply** / **Reject**; nothing is written until the
-  user applies it, and an applied change can be undone.
+  user applies it, and an applied change can be undone.  In a firmware
+  project the agent may also ask to **build** or **upload**; that shows as a
+  card with **Run** / **Skip**, the build runs in the Firmware panel, and a
+  failed build goes back to the agent so it can fix its errors.
 
 Every piece of text is scrubbed of credentials before it is sent.  The panel
 knows nothing about the editor: whoever embeds it passes callables for the
@@ -48,6 +51,7 @@ from ecc.modules.ai.agent import (
     agent_actions_for,
     apply_change,
     run_agent,
+    run_result_message,
     undo_change,
     visible_text,
 )
@@ -58,6 +62,7 @@ from ecc.modules.ai.assistant import (
     actions_for,
     build_request,
     describe,
+    scrub,
 )
 from ecc.modules.ai.service import AIService
 from ecc.modules.ai.view import (
@@ -77,6 +82,8 @@ CONVERSATION_KIND = "editor"
 AGENT_KIND = "agent"
 #: Diff lines shown before the view scrolls.
 DIFF_VISIBLE_LINES = 16
+#: Output lines a build card shows while it runs (the panel has all of them).
+RUN_VISIBLE_LINES = 6
 
 
 class _Relay(QObject):
@@ -190,6 +197,124 @@ class ChangeCard(QFrame):
         self.state.setStyleSheet(f"color: {color};")
 
 
+class RunCard(QFrame):
+    """A build or upload the agent asked for: Run / Skip, then how it went."""
+
+    run_requested = Signal(object)
+    skip_requested = Signal(object)
+
+    def __init__(self, task: str, detail: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.task = task
+        #: "proposed" -> "running" -> "ok" | "failed" | "stopped"; or "skipped".
+        self.status = "proposed"
+        self.result: Any = None
+        self.setObjectName("aiRunCard")
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        what = "Build and upload to the board" if task == "upload" else "Build the firmware"
+        self.title = QLabel(f"<b>{what}</b>")
+        self.detail = QLabel(detail)
+        self.detail.setObjectName("aiRunDetail")
+        self.detail.setWordWrap(True)
+        self.detail.setStyleSheet(f"color: {MUTED};")
+        self.pending = QLabel("")
+        self.pending.setObjectName("aiRunPending")
+        self.pending.setWordWrap(True)
+        self.pending.setStyleSheet(f"color: {WARN_COLOR};")
+        self.pending.setVisible(False)
+
+        self.output = QPlainTextEdit()
+        self.output.setObjectName("aiRunOutput")
+        self.output.setReadOnly(True)
+        self.output.setFont(code_font(9))
+        self.output.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.output.setMaximumBlockCount(200)
+        self.output.setFixedHeight(self.output.fontMetrics().lineSpacing() * (RUN_VISIBLE_LINES + 1) + 10)
+        self.output.setVisible(False)
+
+        self.state = QLabel("Waiting for your approval")
+        self.state.setObjectName("aiRunState")
+        self.state.setWordWrap(True)
+        self.state.setStyleSheet(f"color: {MUTED};")
+        self.run_button = QPushButton(icon("media-play"), "Run")
+        self.run_button.setObjectName("aiRunButton")
+        self.run_button.setToolTip(
+            "Run it now (the Firmware panel shows the full output)"
+        )
+        self.skip_button = QPushButton(icon("dialog-cancel"), "Skip")
+        self.skip_button.setObjectName("aiRunSkip")
+        self.run_button.clicked.connect(lambda: self.run_requested.emit(self))
+        self.skip_button.clicked.connect(lambda: self.skip_requested.emit(self))
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.state, 1)
+        buttons.addWidget(self.skip_button)
+        buttons.addWidget(self.run_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(4)
+        layout.addWidget(self.title)
+        layout.addWidget(self.detail)
+        layout.addWidget(self.pending)
+        layout.addWidget(self.output)
+        layout.addLayout(buttons)
+
+    def set_pending(self, waiting: int) -> None:
+        """Warn that proposed changes are not on disk yet (the build uses the disk)."""
+        if self.status != "proposed" or not waiting:
+            self.pending.setVisible(False)
+            return
+        plural = "s are" if waiting != 1 else " is"
+        self.pending.setText(
+            f"{waiting} proposed change{plural} not applied yet - the build uses the files as they are on disk."
+        )
+        self.pending.setVisible(True)
+
+    def set_running(self) -> None:
+        self.status = "running"
+        self.pending.setVisible(False)
+        self.output.clear()
+        self.output.setVisible(True)
+        self.run_button.setVisible(False)
+        self.skip_button.setVisible(False)
+        self.set_state("Running...", "")
+
+    def append_line(self, text: str) -> None:
+        self.output.appendPlainText(text)
+
+    def finish(self, result: Any) -> None:
+        self.result = result
+        if getattr(result, "cancelled", False):
+            self.status = "stopped"
+        else:
+            self.status = "ok" if getattr(result, "ok", False) else "failed"
+        level = {"ok": "ok", "stopped": "warn"}.get(self.status, "error")
+        text = str(getattr(result, "summary", "") or self.status)
+        hints = list(getattr(result, "hints", []) or [])
+        if hints and self.status == "failed":
+            text += "\n" + hints[0]
+        self.set_state(text, level)
+
+    def fail(self, message: str) -> None:
+        """It could not start; the card can be run again once that is fixed."""
+        self.status = "proposed"
+        self.run_button.setVisible(True)
+        self.skip_button.setVisible(True)
+        self.set_state(message, "error")
+
+    def skip(self) -> None:
+        self.status = "skipped"
+        self.pending.setVisible(False)
+        self.run_button.setVisible(False)
+        self.skip_button.setVisible(False)
+        self.set_state("Skipped", "")
+
+    def set_state(self, text: str, level: str) -> None:
+        color = {"error": ERROR_COLOR, "ok": OK_COLOR, "warn": WARN_COLOR}.get(level, MUTED)
+        self.state.setText(text)
+        self.state.setStyleSheet(f"color: {color};")
+
+
 class AssistantDock(QFrame):
     """Ask about the open file, or let the agent work on the open folder."""
 
@@ -209,6 +334,7 @@ class AssistantDock(QFrame):
         project_id: Callable[[], int | None] | None = None,
         project_root: Callable[[], str | None] | None = None,
         has_unsaved: Callable[[str], bool] | None = None,
+        firmware: Callable[[], Any] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -219,6 +345,12 @@ class AssistantDock(QFrame):
         self._project_id = project_id or (lambda: None)
         self._project_root = project_root or (lambda: None)
         self._has_unsaved = has_unsaved or (lambda _path: False)
+        # Returns the object that builds/uploads (the IDE's Firmware panel), or
+        # None when the open folder is not a firmware project.  It offers
+        # description(), task_label(task), start(task, on_line=, on_done=), stop().
+        self._firmware = firmware or (lambda: None)
+        self._run_cards: list[RunCard] = []
+        self._running: RunCard | None = None
         self._conversation_id: int | None = None
         self._busy = False
         self._worker: Any = None
@@ -458,6 +590,7 @@ class AssistantDock(QFrame):
             return
         self._conversation_id = None
         self._cards = []
+        self._run_cards = []
         self.apply_all_button.setVisible(False)
         self.transcript.clear()
         self.set_status("", "info")
@@ -498,12 +631,30 @@ class AssistantDock(QFrame):
             self.handle_result,
         )
 
-    def _ask_agent(self, text: str) -> None:
+    def firmware_runner(self) -> Any:
+        """The Firmware panel when the open folder is a firmware project."""
+        try:
+            return self._firmware()
+        except Exception as exc:  # noqa: BLE001 - no firmware support is a normal state
+            _log.debug("ai.dock_firmware_failed error=%s", exc)
+            return None
+
+    def _firmware_description(self) -> str:
+        runner = self.firmware_runner()
+        if runner is None:
+            return ""
+        try:
+            return str(runner.description() or "")
+        except Exception as exc:  # noqa: BLE001 - the agent still works without it
+            _log.debug("ai.dock_firmware_description_failed error=%s", exc)
+            return ""
+
+    def _ask_agent(self, text: str, *, follow_up: bool = False, note: str = "") -> None:
         root = self.project_root()
         if not root:
             self.set_status("Open a folder first (File > Open Folder)", "warn")
             return
-        snap = self.snapshot() if self.include_file.isChecked() else None
+        snap = self.snapshot() if (self.include_file.isChecked() and not follow_up) else None
         try:
             folder = ProjectFolder(root, secrets=self.service.secret_values())
             self._ensure_conversation(text, AGENT_KIND)
@@ -511,9 +662,14 @@ class AssistantDock(QFrame):
             _log.warning("ai.agent_prepare_failed error=%s", exc)
             self.set_status(f"Could not start: {exc}", "error")
             return
+        firmware = self._firmware_description()
         self._folder = folder
         self._stop_requested = False
-        self._begin(text)
+        if follow_up:
+            self._note(note or "Sent the result to the agent")
+            self._begin_stream()
+        else:
+            self._begin(text)
         conversation_id = self._conversation_id
 
         def send(message: str, *, context: Any = None, system: str = "") -> Any:
@@ -527,6 +683,7 @@ class AssistantDock(QFrame):
                 send, folder, text, snapshot=snap,
                 on_step=lambda kind, detail: self._relay.step.emit(kind, detail),
                 should_stop=lambda: self._stop_requested,
+                firmware=firmware, follow_up=follow_up,
             ),
             self.handle_agent_result,
         )
@@ -541,6 +698,9 @@ class AssistantDock(QFrame):
     def _begin(self, text: str) -> None:
         self.composer.clear()
         self.transcript.add_message("user", text)
+        self._begin_stream()
+
+    def _begin_stream(self) -> None:
         self.transcript.start_stream()
         self._round_text = ""
         self._set_busy(True)
@@ -555,6 +715,12 @@ class AssistantDock(QFrame):
     def stop(self) -> None:
         """Cancel the running request (and, in Agent mode, the rounds after it)."""
         self._stop_requested = True
+        if self._running is not None:
+            runner = self.firmware_runner()
+            if runner is not None:
+                runner.stop()
+            self.set_status("Stopping the build...", "busy")
+            return
         if self._conversation_id is not None and self.service.stop_request(self._conversation_id):
             self.set_status("Stopping...", "busy")
 
@@ -651,6 +817,8 @@ class AssistantDock(QFrame):
             self.transcript.add_widget(card)
         if result.problems:
             self._note("Not proposed:\n\n" + "\n".join(f"- {p}" for p in result.problems))
+        if result.run and result.finish_reason == "stop":
+            self._add_run_card(result.run)
         self._update_apply_all()
         if result.finish_reason == "stop":
             tokens = result.tokens_in + result.tokens_out
@@ -661,6 +829,78 @@ class AssistantDock(QFrame):
                 "ok",
             )
         self.transcript.scroll_to_bottom()
+
+    # ---------------------------------------------------------- build / upload
+    @property
+    def run_cards(self) -> list[RunCard]:
+        return list(self._run_cards)
+
+    def _add_run_card(self, task: str) -> RunCard:
+        runner = self.firmware_runner()
+        detail = ""
+        if runner is not None:
+            try:
+                detail = str(runner.task_label(task))
+            except Exception as exc:  # noqa: BLE001 - the card still works without a label
+                _log.debug("ai.dock_task_label_failed error=%s", exc)
+        card = RunCard(task, detail or "No firmware project is open")
+        card.run_requested.connect(self.run_card)
+        card.skip_requested.connect(self.skip_card)
+        self._run_cards.append(card)
+        self.transcript.add_widget(card)
+        self._update_apply_all()
+        return card
+
+    def run_card(self, card: RunCard) -> bool:
+        """The user approved a build or upload: run it in the Firmware panel."""
+        if self._busy:
+            card.fail("Wait for the agent to finish first.")
+            return False
+        runner = self.firmware_runner()
+        if runner is None:
+            card.fail("This folder has no firmware project (platformio.ini or an Arduino sketch).")
+            return False
+        try:
+            card.detail.setText(str(runner.task_label(card.task)))
+        except Exception as exc:  # noqa: BLE001 - only the label is lost
+            _log.debug("ai.dock_task_label_failed error=%s", exc)
+        reason = runner.start(
+            card.task, on_line=card.append_line,
+            on_done=lambda result, c=card: self.handle_run_result(c, result),
+        )
+        if reason:
+            card.fail(reason)
+            self.set_status(reason, "error")
+            return False
+        card.set_running()
+        self._running = card
+        self._set_busy(True)
+        self.set_status("Building..." if card.task == "build" else "Uploading...", "busy")
+        return True
+
+    def skip_card(self, card: RunCard) -> None:
+        card.skip()
+
+    def handle_run_result(self, card: RunCard, result: Any) -> None:
+        """A build the agent asked for ended: show it; send failures back."""
+        self._running = None
+        self._set_busy(False)
+        card.finish(result)
+        summary = str(getattr(result, "summary", ""))
+        if card.status == "ok":
+            self.set_status(summary, "ok")
+            return
+        if card.status == "stopped" or getattr(result, "error", ""):
+            self.set_status(summary, "warn" if card.status == "stopped" else "error")
+            return
+        self.set_status(summary, "error")
+        root = self.project_root() or None
+        report = result.for_agent(root=root) if hasattr(result, "for_agent") else summary
+        report = scrub(report, secrets=self.service.secret_values())
+        self._ask_agent(
+            run_result_message(card.task, report, ok=False), follow_up=True,
+            note=f"Sent the {'upload' if card.task == 'upload' else 'build'} errors to the agent",
+        )
 
     @Slot(str)
     def handle_error(self, message: str) -> None:
@@ -733,6 +973,8 @@ class AssistantDock(QFrame):
         waiting = sum(1 for card in self._cards if card.change.status == "proposed")
         self.apply_all_button.setText(f"Apply all ({waiting})")
         self.apply_all_button.setVisible(waiting > 1)
+        for card in self._run_cards:
+            card.set_pending(waiting)
 
     # ---------------------------------------------------------------- state
     def _set_busy(self, busy: bool) -> None:
@@ -776,4 +1018,4 @@ def _title(text: str) -> str:
     return (line[:48] + "…") if len(line) > 48 else (line or "Editor assistant")
 
 
-__all__ = ["AGENT_KIND", "CONVERSATION_KIND", "AssistantDock", "ChangeCard"]
+__all__ = ["AGENT_KIND", "CONVERSATION_KIND", "AssistantDock", "ChangeCard", "RunCard"]

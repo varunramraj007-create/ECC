@@ -11,6 +11,7 @@ import os
 import shutil
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -209,3 +210,45 @@ def project(session, temp_workspace: Path):
     from ecc.data.repositories import ProjectRepository
 
     return ProjectRepository(session).create("Test Project", temp_workspace)
+
+
+# ------------------------------------------------------------------ firmware
+#: Stands in for arduino-cli: same arguments, same kind of output, same exit codes.
+FAKE_ARDUINO_CLI = textwrap.dedent('''
+    import os, sys, time
+    args = sys.argv[1:]
+    sketch = args[-1]
+    name = os.path.basename(sketch)
+    if args[0] == "compile":
+        print("> fake compile " + args[args.index("--fqbn") + 1], flush=True)
+        source = open(os.path.join(sketch, name + ".ino"), encoding="utf-8").read()
+        if "SLOW" in source:
+            for i in range(600):
+                print("compiling %d" % i, flush=True)
+                time.sleep(0.05)
+        if "BROKEN" in source:
+            print(os.path.join(sketch, name + ".ino") + ":3:5: error: 'BROKEN' was not declared in this scope")
+            print("Error during build: exit status 1")
+            sys.exit(1)
+        print("Sketch uses 924 bytes (2%) of program storage space. Maximum is 32256 bytes.")
+        print("Global variables use 9 bytes (0%) of dynamic memory, leaving 2039 bytes for local "
+              "variables. Maximum is 2048 bytes.")
+        print("PYTHONPATH=" + os.environ.get("PYTHONPATH", "<unset>"))
+    elif args[0] == "upload":
+        port = args[args.index("-p") + 1] if "-p" in args else "<none>"
+        print("uploading to " + port, flush=True)
+        sys.stdout.write("Writing | 50%\\rWriting | 100%\\n")
+        if os.environ.get("FAKE_UPLOAD_FAIL"):
+            print("avrdude: stk500_recv(): programmer is not responding")
+            sys.exit(1)
+        print("avrdude done.  Thank you.")
+''')
+
+
+@pytest.fixture
+def fake_arduino_cli(tmp_path):
+    script = tmp_path / "fake_arduino_cli.py"
+    script.write_text(FAKE_ARDUINO_CLI, encoding="utf-8")
+    from ecc.modules.embedded.firmware import Tool
+
+    return Tool("arduino-cli", (sys.executable, str(script)), "settings")

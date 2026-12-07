@@ -363,3 +363,97 @@ def test_stop_ends_the_loop(folder: ProjectFolder):
     model = ScriptedModel('<read path="rtl/counter.v"/>', "never sent")
     result = run_agent(model, folder, "Fix it", should_stop=lambda: True)
     assert result.finish_reason == "cancelled" and result.rounds == 1
+
+
+# ------------------------------------------------------------ build / upload
+FIRMWARE = "Arduino sketch main.ino in firmware/, built with arduino-cli for Arduino Uno, port COM6."
+
+
+def test_parse_run_requests():
+    reply = parse_reply('Fixed it.\n<run task="build"/>\n<RUN task=\'upload\'></RUN>')
+    assert reply.runs == ("build", "upload")
+    assert reply.run == "upload"  # an upload includes the build
+    assert parse_reply("<run task='build' />").run == "build"
+    assert parse_reply('<run task="erase"/>').run == ""
+    shown = visible_text(reply.text)
+    assert "<run" not in shown.lower() and "asks to build and upload" in shown
+
+
+def test_firmware_projects_get_the_run_instructions(folder: ProjectFolder):
+    from ecc.modules.ai.agent import system_prompt
+
+    assert "<run" not in system_prompt("")
+    prompt = system_prompt(FIRMWARE)
+    assert FIRMWARE in prompt and '<run task="upload"/>' in prompt
+    model = ScriptedModel("Done.")
+    run_agent(model, folder, "Build it", firmware=FIRMWARE)
+    assert FIRMWARE in model.sent[0]["system"]
+
+
+def test_a_run_request_is_returned_for_approval(folder: ProjectFolder, project: Path):
+    model = ScriptedModel(
+        '<read path="firmware/main.ino"/>',
+        edit("firmware/main.ino", "void setup() {", "void setup() {\n  Serial.begin(9600);")
+        + '\n<run task="build"/>',
+    )
+    result = run_agent(model, folder, "Add serial output and check it builds", firmware=FIRMWARE)
+    assert result.run == "build" and len(result.changes) == 1
+    assert "Serial.begin" not in (project / "firmware" / "main.ino").read_text(encoding="utf-8")
+
+
+def test_run_requests_are_ignored_without_a_firmware_project(folder: ProjectFolder):
+    result = run_agent(ScriptedModel('<run task="upload"/>'), folder, "Flash it")
+    assert result.run == ""
+
+
+def test_follow_up_sends_the_message_as_it_is(folder: ProjectFolder):
+    from ecc.modules.ai.agent import run_result_message
+
+    message = run_result_message("build", "Build failed (1 error)\n- main.ino:3:5: error: x", ok=False)
+    assert "failed" in message and "main.ino:3:5" in message and "another build" in message
+    model = ScriptedModel("Fixed.")
+    run_agent(model, folder, message, follow_up=True, firmware=FIRMWARE)
+    assert model.sent[0]["text"] == message.strip()  # no project map the second time
+    assert "Its files" not in model.sent[0]["text"]
+    assert "succeeded" in run_result_message("upload", "Upload OK", ok=True)
+
+
+def test_a_missed_read_suggests_files_with_that_name(project: Path, folder: ProjectFolder):
+    message, done = files_message(folder, ["firmware/firmware/main.ino", "counter.v"])
+    assert done == []
+    assert "did you mean `firmware/main.ino`?" in message
+    assert "did you mean `rtl/counter.v`?" in message
+    assert folder.similar(".env") == []  # secret files are never suggested
+
+
+def test_the_file_list_says_paths_are_relative(folder: ProjectFolder):
+    from ecc.modules.ai.agent import first_message
+
+    text = first_message("Fix it", folder)
+    assert "without blinky/ in front" in text and "rtl/counter.v" in text
+
+
+def test_imagined_answers_after_a_read_are_dropped():
+    from ecc.modules.ai.agent import trim_after_reads
+
+    reply = (
+        'Let me look.\n<read path="blink.ino"/>\n  <read path="lib/x.h"/>\n'
+        "ECC replies with its contents. Let's assume it is:\n```\nvoid setup(){}\n```\n"
+        '<run task="build"/>\n[[A0]] la la la'
+    )
+    trimmed = trim_after_reads(reply)
+    assert trimmed.endswith('<read path="lib/x.h"/>')
+    assert parse_reply(trimmed).reads == ("blink.ino", "lib/x.h")
+    assert "assume" not in visible_text(reply) and "la la" not in visible_text(reply)
+    assert trim_after_reads("No reads here.") == "No reads here."
+
+
+def test_the_model_only_acts_on_real_file_contents(folder: ProjectFolder, project: Path):
+    model = ScriptedModel(
+        '<read path="firmware/main.ino"/>\nECC replies: (imagined)\n'
+        + edit("firmware/main.ino", "imagined line", "x") + '\n<run task="build"/>',
+        "Looks fine as it is.",
+    )
+    result = run_agent(model, folder, "Build it", firmware=FIRMWARE)
+    assert result.run == "" and result.changes == [] and result.problems == []
+    assert "WiFi.begin" in model.sent[1]["text"]  # the real file went back

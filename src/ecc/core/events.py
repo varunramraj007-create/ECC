@@ -98,6 +98,8 @@ class Topic(str, Enum):
     DEVICE_DISCONNECTED = "device.disconnected"
     DEVICE_DATA = "device.data"
     DEVICE_ERROR = "device.error"
+    #: A firmware build or upload finished (summary only, no output).
+    FIRMWARE_FINISHED = "device.firmware.finished"
 
     # ---- computer vision ------------------------------------------------
     CV_FRAME_CAPTURED = "vision.frame.captured"

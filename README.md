@@ -131,6 +131,38 @@ credentials before they are sent, and a file with unsaved edits in the editor
 is left alone until you save it. Every request it makes shows up in the AI
 **Usage** tab.
 
+## Firmware: build and upload
+
+Open a folder holding a **PlatformIO project** (`platformio.ini`) or an
+**Arduino sketch** (`blink/blink.ino`) and press **Build** (Ctrl+Alt+B) or
+**Upload** (Ctrl+Alt+U) in the editor toolbar. The Firmware panel opens under
+the code with the board, the port and the tool's output; double-click an
+error to jump to its line. Open files are saved first, and a serial monitor
+ECC has open on the port is paused during the upload and reopened after it.
+
+| Boards | Sketch (arduino-cli) | PlatformIO |
+|---|---|---|
+| Arduino Uno, Nano, Mega (AVR) | USB serial | from `platformio.ini` |
+| ESP32, ESP32-S3, ESP32-C3 | USB serial | from `platformio.ini` |
+| STM32 Blue Pill, Nucleo F401RE/F446RE/F103RB | ST-Link (SWD), USB-UART bootloader, or Nucleo drive | from `platformio.ini` |
+
+ECC drives the tools you already have rather than shipping compilers:
+`arduino-cli` (Arduino IDE 2 includes one, which ECC finds without it being on
+`PATH`) and PlatformIO (found in `~/.platformio`). The board cores come from
+those tools: `arduino-cli core install esp32:esp32`, Boards Manager, or
+PlatformIO's own installer. Explicit tool paths can be set in the settings
+(`embedded.arduino_cli_path`, `embedded.platformio_path`). Build files go to
+ECC's cache, not into your project.
+
+When a build fails, the panel names the usual fix: a missing library, a Nano
+that needs the old bootloader, holding BOOT on an ESP32, a busy port, an
+ST-Link that does not answer, or Windows blocking a compiler.
+
+In **Agent mode** the assistant can ask to build or upload. It shows as a card
+with **Run** and **Skip**; nothing runs until you click Run. If the build
+fails, its errors (with your home folder shortened to `~`) go back to the
+agent so it can propose a fix.
+
 ## License
 
 MIT

@@ -1040,3 +1040,275 @@ class TestIDEAgent:
         finally:
             widget.dispose()
             widget.deleteLater()
+
+
+# ------------------------------------------------------------------- firmware
+BLINK_SKETCH = "void setup() {\n  pinMode(13, OUTPUT);\n}\nvoid loop() {}\n"
+
+
+@pytest.fixture
+def sketch(tmp_path):
+    root = tmp_path / "blink"
+    root.mkdir()
+    (root / "blink.ino").write_text(BLINK_SKETCH, encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def embedded(loaded, monkeypatch, fake_arduino_cli):
+    """The real embedded service, building with the stand-in arduino-cli."""
+    service = loaded.require("embedded")
+    monkeypatch.setattr(service, "firmware_tools", lambda **_kw: {"arduino-cli": fake_arduino_cli})
+    monkeypatch.setattr(service, "_known_ports", {})
+    return service
+
+
+class TestFirmwarePanel:
+    def _panel(self, service, bus, root):
+        from ecc.modules.embedded.firmware_panel import FirmwarePanel
+
+        panel = FirmwarePanel(service, bus, project_root=lambda: str(root) if root else None)
+        panel.show()
+        return panel
+
+    def test_no_project_disables_the_buttons(self, qapp, embedded, bus, tmp_path):
+        panel = self._panel(embedded, bus, tmp_path)
+        try:
+            assert panel.project is None
+            assert "No firmware project" in panel.project_label.text()
+            assert not panel.build_button.isEnabled() and not panel.upload_button.isEnabled()
+            assert panel.description() == ""
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_build_shows_output_and_memory(self, qapp, embedded, bus, sketch):
+        panel = self._panel(embedded, bus, sketch)
+        try:
+            assert "Arduino sketch blink" in panel.project_label.text()
+            panel.board_combo.setCurrentIndex(panel.board_combo.findData("uno"))
+            assert panel.method_combo.isHidden()  # Uno has one way to upload
+            panel.build_button.click()
+            assert panel.busy
+            assert _wait(qapp, lambda: not panel.busy, timeout=20)
+            assert panel.status.text().startswith("Build OK"), panel.status.text()
+            assert "Flash 924 of 32,256 bytes" in panel.status.text()
+            assert "Sketch uses 924 bytes" in panel.output.toPlainText()
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_upload_without_a_port_says_so(self, qapp, embedded, bus, sketch):
+        panel = self._panel(embedded, bus, sketch)
+        try:
+            panel.board_combo.setCurrentIndex(panel.board_combo.findData("esp32"))
+            panel.port_combo.setEditText("")
+            assert "serial port" in panel.upload()
+            assert not panel.busy
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_upload_goes_to_the_chosen_port(self, qapp, embedded, bus, sketch):
+        panel = self._panel(embedded, bus, sketch)
+        try:
+            panel.set_ports([{"port": "COM5", "description": "USB Serial"}])
+            panel.board_combo.setCurrentIndex(panel.board_combo.findData("nano"))
+            panel.port_combo.setCurrentIndex(panel.port_combo.findData("COM5"))
+            assert panel.task_label("upload") == "Upload blink to Arduino Nano (ATmega328P) on COM5"
+            assert panel.upload() == ""
+            assert _wait(qapp, lambda: not panel.busy, timeout=20)
+            assert "uploading to COM5" in panel.output.toPlainText()
+            assert panel.last_result.ok
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_stm32_offers_upload_methods_and_choices_are_remembered(self, qapp, embedded, bus, sketch):
+        panel = self._panel(embedded, bus, sketch)
+        try:
+            panel.board_combo.setCurrentIndex(panel.board_combo.findData("bluepill"))
+            assert not panel.method_combo.isHidden()
+            assert panel.method_combo.currentData() == "stlink"
+            panel.method_combo.setCurrentIndex(panel.method_combo.findData("stm32-serial"))
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+        again = self._panel(embedded, bus, sketch)
+        try:
+            assert again.board_combo.currentData() == "bluepill"
+            assert again.method_combo.currentData() == "stm32-serial"
+            assert "STM32 Blue Pill" in again.description()
+        finally:
+            again.dispose()
+            again.deleteLater()
+
+    def test_errors_point_at_the_line(self, qapp, embedded, bus, sketch):
+        (sketch / "blink.ino").write_text("void setup() {\n\n  BROKEN;\n}\n", encoding="utf-8")
+        panel = self._panel(embedded, bus, sketch)
+        try:
+            panel.board_combo.setCurrentIndex(panel.board_combo.findData("uno"))
+            panel.build()
+            assert _wait(qapp, lambda: not panel.busy, timeout=20)
+            assert panel.status.text() == "Build failed (1 error)"
+            line = next(text for text in panel.output.toPlainText().splitlines() if ": error:" in text)
+            path, number = panel.diagnostic_at(line)
+            assert path.endswith("blink.ino") and number == 3
+        finally:
+            panel.dispose()
+            panel.deleteLater()
+
+
+class TestIDEFirmware:
+    def test_build_saves_and_shows_the_panel(self, qapp, embedded, loaded, bus, sketch):
+        import importlib
+
+        loaded.require("workspace").open_folder(sketch)
+        widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+        widget.show()
+        target = sketch / "blink.ino"
+        try:
+            assert widget.open_path(str(target))
+            widget.current_editor.insertPlainText("// edited\n")
+            assert widget.show_firmware()
+            panel = widget.firmware
+            panel.board_combo.setCurrentIndex(panel.board_combo.findData("uno"))
+            assert widget.build_firmware() == ""
+            assert "// edited" in target.read_text(encoding="utf-8")  # saved before building
+            assert _wait(qapp, lambda: not panel.busy, timeout=20)
+            assert panel.isVisible() and panel.last_result.ok
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+    def test_no_project_reports_instead_of_building(self, qapp, embedded, loaded, bus, blinky):
+        import importlib
+
+        loaded.require("workspace").open_folder(blinky)
+        widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+        widget.show()
+        try:
+            assert "no firmware project" in widget.build_firmware()
+            assert widget.firmware_runner() is None
+        finally:
+            widget.dispose()
+            widget.deleteLater()
+
+
+class TestAgentFirmware:
+    def test_failed_build_goes_back_to_the_agent(self, qapp, assistant_ai, fake_router, embedded,
+                                                  bus, sketch):
+        from ecc.modules.ai.assistant import EditorSnapshot
+        from ecc.modules.ai.dock import AssistantDock
+        from ecc.modules.embedded.firmware import FirmwareChoice
+        from ecc.modules.embedded.firmware_panel import FirmwarePanel
+
+        ai, seen = assistant_ai
+        server, _ = fake_router
+        (sketch / "blink.ino").write_text("void setup() {\n\n  BROKEN;\n}\nvoid loop() {}\n",
+                                          encoding="utf-8")
+        server.script += [
+            "Let me check that it builds.\n<run task=\"build\"/>",
+            "BROKEN is not defined; removing it.\n"
+            + _edit("blink.ino", "  BROKEN;", "  pinMode(13, OUTPUT);") + '\n<run task="build"/>',
+        ]
+        root = str(sketch)
+        embedded.save_firmware_choice(embedded.firmware_project(root), FirmwareChoice(target="uno"))
+        panel = FirmwarePanel(embedded, bus, project_root=lambda: root)
+        snap = EditorSnapshot(path=str(sketch / "blink.ino"), text="", language="cpp")
+        dock = AssistantDock(ai, bus, lambda: snap, project_root=lambda: root, firmware=lambda: panel)
+        dock.show()
+        try:
+            dock.set_agent_mode(True)
+            dock.ask("Does it build?")
+            assert _wait(qapp, lambda: not dock.busy, timeout=20), dock.status.text()
+            assert "Arduino Uno" in json_text(seen[0])  # the agent was told about the board
+            [card] = dock.run_cards
+            assert card.detail.text() == "Build blink for Arduino Uno"
+            assert "asks to build" in _shown_text(dock)
+
+            card.run_button.click()
+            assert card.status == "running"
+            # the build fails, and its errors go back to the agent by themselves
+            assert _wait(qapp, lambda: len(seen) == 2 and not dock.busy, timeout=30), dock.status.text()
+            assert card.status == "failed"
+            follow_up = json_text(seen[1])
+            assert "it failed" in follow_up and "'BROKEN' was not declared" in follow_up
+            assert str(sketch.parent) not in follow_up  # local paths are shortened
+
+            [change] = dock.cards
+            second = dock.run_cards[1]
+            assert not second.pending.isHidden()  # the fix is not on disk yet
+            change.apply_button.click()
+            assert second.pending.isHidden()
+            second.run_button.click()
+            assert _wait(qapp, lambda: second.status == "ok", timeout=30), second.state.text()
+            assert _wait(qapp, lambda: not dock.busy)
+            assert len(seen) == 2  # a successful build costs no extra request
+            assert "Build OK" in dock.status.text()
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+            panel.dispose()
+            panel.deleteLater()
+
+    def test_skip_and_no_firmware(self, qapp, assistant_ai, fake_router, bus, blinky):
+        from ecc.modules.ai.assistant import EditorSnapshot
+        from ecc.modules.ai.dock import AssistantDock
+
+        ai, seen = assistant_ai
+        server, _ = fake_router
+        server.script.append('<run task="upload"/>')
+        snap = EditorSnapshot(path=str(blinky / "rtl" / "counter.v"), text=COUNTER, language="verilog")
+        dock = AssistantDock(ai, bus, lambda: snap, project_root=lambda: str(blinky))
+        dock.show()
+        try:
+            dock.set_agent_mode(True)
+            dock.ask("Flash it")
+            assert _wait(qapp, lambda: not dock.busy, timeout=20)
+            assert dock.run_cards == []  # not a firmware project: the request is ignored
+            system = next(m["content"] for m in seen[0]["messages"] if m["role"] == "system")
+            assert "<run" not in system
+        finally:
+            dock.dispose()
+            dock.deleteLater()
+
+
+def test_firmware_description_uses_the_agents_paths(qapp, embedded, bus, tmp_path):
+    """A sketch inside the open repository is described by its path from the repo."""
+    from ecc.modules.embedded.firmware_panel import FirmwarePanel
+
+    repo = tmp_path / "repo"
+    (repo / "firmware" / "blink").mkdir(parents=True)
+    (repo / "firmware" / "blink" / "blink.ino").write_text(BLINK_SKETCH, encoding="utf-8")
+    nested = FirmwarePanel(embedded, bus, project_root=lambda: str(repo))
+    top = FirmwarePanel(embedded, bus, project_root=lambda: str(repo / "firmware" / "blink"))
+    try:
+        assert "main file firmware/blink/blink.ino (in firmware/blink/)" in nested.description()
+        assert "main file blink.ino (at the top of the project folder)" in top.description()
+    finally:
+        for panel in (nested, top):
+            panel.dispose()
+            panel.deleteLater()
+
+
+def test_the_panel_appears_only_when_something_runs(qapp, embedded, loaded, bus, sketch):
+    import importlib
+
+    from ecc.modules.embedded.firmware import FirmwareChoice
+
+    loaded.require("workspace").open_folder(sketch)
+    embedded.save_firmware_choice(embedded.firmware_project(sketch), FirmwareChoice(target="uno"))
+    widget = importlib.import_module("ecc.modules.ide").create_view(loaded, bus)
+    widget.show()
+    try:
+        runner = widget.firmware_runner()  # what the agent asks for its description
+        assert runner is not None and "Arduino Uno" in runner.description()
+        assert runner.isHidden()  # asking about the project does not open the panel
+        assert runner.start("build") == ""  # e.g. the agent's Run card
+        assert not runner.isHidden()
+        assert widget.editor_split.sizes()[0] > widget.editor_split.sizes()[1]  # code keeps the room
+        assert _wait(qapp, lambda: not runner.busy, timeout=20)
+    finally:
+        widget.dispose()
+        widget.deleteLater()

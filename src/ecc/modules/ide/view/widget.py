@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -312,6 +313,8 @@ class EditorWidget(QWidget):
             events.subscribe(Topic.FILE_CHANGED_ON_DISK, self._on_disk_change),
             events.subscribe(Topic.CODE_RUN_FINISHED, self._on_run_finished),
             events.subscribe(Topic.PROJECT_CHANGED, self._on_project_changed),
+            # Agent mode needs an open folder; closing it must switch the panel back.
+            events.subscribe(Topic.PROJECT_CLOSED, lambda _event: self._assistant_changed()),
         ]
 
     def _register_commands(self) -> None:
@@ -840,13 +843,32 @@ class EditorWidget(QWidget):
             project = getattr(workspace, "project", None)
             return getattr(project, "id", None)
 
+        def project_root() -> str | None:
+            root = getattr(workspace, "project_root", None)
+            return str(root) if root else None
+
         self.assistant = AssistantDock(
-            ai, self.events, self.editor_snapshot, project_id=project_id, parent=self
+            ai, self.events, self.editor_snapshot, project_id=project_id,
+            project_root=project_root, has_unsaved=self.has_unsaved_edits, parent=self,
         )
         self.assistant.connect_requested.connect(self._connect_router)
+        self.assistant.files_changed.connect(self._on_agent_wrote)
+        self.assistant.open_requested.connect(self.open_path)
         self.splitter.addWidget(self.assistant)
         self.splitter.setStretchFactor(2, 0)
         return True
+
+    def has_unsaved_edits(self, path: str) -> bool:
+        """True when *path* is open in a tab with unsaved changes."""
+        target = _same_file_key(path)
+        return any(
+            editor.is_dirty for key, editor in self._editors.items() if _same_file_key(key) == target
+        )
+
+    def _on_agent_wrote(self, _paths: list[str]) -> None:
+        """The agent applied or undid a change: reload open tabs and the file list now."""
+        self._poll_watches()
+        self.explorer.refresh()
 
     def _connect_router(self) -> None:
         """Open Tools > AI router, then re-check the banner."""
@@ -969,6 +991,7 @@ class EditorWidget(QWidget):
         self.refresh_recent()
         if not self._active:
             self.status_bar.set_document("", "")
+        self._assistant_changed()
 
     # ================================================================ services
 
@@ -1147,6 +1170,11 @@ class EditorWidget(QWidget):
         self._subscriptions = []
         self.status_bar.dispose()
         self.search.dispose()
+
+
+def _same_file_key(path: str) -> str:
+    """A path normalised for comparison (case and separators, as Windows does)."""
+    return os.path.normcase(os.path.abspath(str(path)))
 
 
 def config_or_none(service: IDEService | None) -> Any:

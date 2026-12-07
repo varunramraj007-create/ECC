@@ -44,6 +44,7 @@ from . import prompts as prompt_lib
 from . import router as router_lib
 from .context import ContextBuilder, ContextRequest, estimate_tokens
 from .providers import (
+    MODEL_CATALOG,
     CancellationToken,
     ChatMessage,
     CompletionChunk,
@@ -308,8 +309,20 @@ class AIService:
         return self.provider(provider).default_model
 
     def context_window(self, model: str = "", provider: str = "") -> int:
-        """Context window of the model a request would use."""
-        return model_info(self.resolve_model(model, provider)).context_window
+        """Context window of the model a request would use.
+
+        A router model ECC has no data on gets ``ai.router_context_window``
+        rather than the generic 8k fallback.
+        """
+        resolved = self.resolve_model(model, provider)
+        info = model_info(resolved)
+        if info not in MODEL_CATALOG.values() and self._uses_router(provider):
+            return int(getattr(self.ai_config, "router_context_window", 0) or 32_768)
+        return info.context_window
+
+    def _uses_router(self, provider: str = "") -> bool:
+        name = provider or str(getattr(self.ai_config, "default_provider", "") or "")
+        return self.registry.resolve(name) == "router"
 
     def estimate(self, model: str, tokens_in: int, tokens_out: int) -> float:
         """USD estimate for a call - the same maths the usage panel uses."""
@@ -873,7 +886,7 @@ class AIService:
                 messages=messages,
                 model=resolved_model,
                 temperature=float(getattr(self.ai_config, "temperature", 0.2) or 0.0),
-                max_tokens=self._max_tokens(resolved_model),
+                max_tokens=self._max_tokens(resolved_model, purpose),
                 stream=bool(stream),
                 extra={"context_items": [item.label for item in assembled.items]},
             )
@@ -948,10 +961,17 @@ class AIService:
         window = self.context_window(model)
         return self.builder.build(context, context_window=window)
 
-    def _max_tokens(self, model: str) -> int:
-        """Reply cap: never more than a slice of the window the context left free."""
-        window = model_info(model).context_window
-        return max(256, min(DEFAULT_MAX_TOKENS, window // 4))
+    def _max_tokens(self, model: str, purpose: str = "chat") -> int:
+        """Reply cap: never more than a slice of the window the context left free.
+
+        The folder agent writes whole edit blocks and new files, so it may use
+        ``ai.agent_max_tokens`` instead of the chat default.
+        """
+        window = self.context_window(model)
+        cap = DEFAULT_MAX_TOKENS
+        if purpose == "agent":
+            cap = int(getattr(self.ai_config, "agent_max_tokens", 0) or DEFAULT_MAX_TOKENS)
+        return max(256, min(cap, window // 4))
 
     def _build_messages(
         self,

@@ -87,6 +87,12 @@ class AIConfig:
     router_url: str = ""
     #: Ask for the router's address and key before a folder is opened.
     router_required: bool = True
+    #: Context window assumed for router models ECC has no data on.  Routers
+    #: mostly serve large modern models; 8k (the generic fallback) would cut
+    #: files and history far too early.
+    router_context_window: int = 32_768
+    #: Longest reply the folder agent may write (edits and new files are long).
+    agent_max_tokens: int = 8_192
 
 
 @dataclass

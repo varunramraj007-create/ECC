@@ -1,13 +1,18 @@
 """The assistant panel docked beside the editor.
 
-A thin Qt view over :mod:`ecc.modules.ai.assistant` and
-:class:`~ecc.modules.ai.service.AIService`: quick-action chips, a transcript, a
-composer, and two switches saying what the assistant may see (the file, the
-selection).  What it sees is shown in a line above the composer, and every piece
-of text is scrubbed of credentials before it is attached.
+Two modes:
 
-The dock knows nothing about the editor: whoever embeds it passes a callable
-returning an :class:`~ecc.modules.ai.assistant.EditorSnapshot`.
+* **Ask** - a thin Qt view over :mod:`ecc.modules.ai.assistant`: quick-action
+  chips, a transcript and a composer, with switches for what the assistant may
+  see (the file, the selection).
+* **Agent** - the folder agent (:mod:`ecc.modules.ai.agent`): it reads files
+  of the open folder as it needs them and proposes changes.  Each change is a
+  card with a diff and **Apply** / **Reject**; nothing is written until the
+  user applies it, and an applied change can be undone.
+
+Every piece of text is scrubbed of credentials before it is sent.  The panel
+knows nothing about the editor: whoever embeds it passes callables for the
+editor snapshot, the open folder and whether a file has unsaved edits.
 
 Like the chat tab it never touches the database; it asks the service.
 """
@@ -17,20 +22,35 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QObject, Signal, Slot
+from PySide6.QtCore import QObject, Qt, Signal, Slot
+from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from ecc.core.events import EventBus, Topic
 from ecc.core.logging_setup import get_logger
-from ecc.core.qt import Worker, icon
+from ecc.core.qt import Worker, code_font, icon
+from ecc.modules.ai.agent import (
+    AgentError,
+    AgentResult,
+    FileChange,
+    ProjectFolder,
+    agent_actions_for,
+    apply_change,
+    run_agent,
+    undo_change,
+    visible_text,
+)
 from ecc.modules.ai.assistant import (
     EDITOR_SYSTEM_PROMPT,
     EditorSnapshot,
@@ -53,23 +73,132 @@ _log = get_logger(__name__)
 
 #: Conversation ``kind`` of the editor assistant, so the chat tab can tell them apart.
 CONVERSATION_KIND = "editor"
+#: Conversation ``kind`` of the folder agent.
+AGENT_KIND = "agent"
+#: Diff lines shown before the view scrolls.
+DIFF_VISIBLE_LINES = 16
 
 
-class _ChunkRelay(QObject):
-    """Carries streamed text from the request thread to the panel.
+class _Relay(QObject):
+    """Carries streamed text and agent progress from the request thread to the panel.
 
     A signal emitted on another thread is queued by Qt for the receiver's
     thread, which is the one safe way to hand text to widgets here.
     """
 
     chunk = Signal(int, str)
+    step = Signal(str, str)
+
+
+class _DiffHighlighter(QSyntaxHighlighter):
+    """Green for added lines, red for removed ones, blue for hunk headers."""
+
+    COLORS = {"+": "#7ec97e", "-": "#f2777a", "@": "#6cb6ff"}
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802 - Qt API name
+        if text.startswith(("+++", "---")):
+            return
+        color = self.COLORS.get(text[:1])
+        if color:
+            fmt = QTextCharFormat()
+            fmt.setForeground(QColor(color))
+            self.setFormat(0, len(text), fmt)
+
+
+class ChangeCard(QFrame):
+    """One proposed change: file name, diff, and Apply / Reject / Undo."""
+
+    apply_requested = Signal(object)
+    reject_requested = Signal(object)
+    undo_requested = Signal(object)
+    open_requested = Signal(object)
+
+    def __init__(self, change: FileChange, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.change = change
+        self.setObjectName("aiChangeCard")
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        added, removed = change.counts
+        kind = "new file" if change.kind == "create" else "edit"
+        self.title = QLabel(
+            f"<b>{change.path}</b> &nbsp;<span style='color:{OK_COLOR}'>+{added}</span> "
+            f"<span style='color:{ERROR_COLOR}'>-{removed}</span> &nbsp;({kind})"
+        )
+        self.title.setWordWrap(True)
+        self.state = QLabel("Waiting for your approval")
+        self.state.setObjectName("aiChangeState")
+        self.state.setWordWrap(True)
+        self.state.setStyleSheet(f"color: {MUTED};")
+
+        self.diff = QPlainTextEdit(change.diff)
+        self.diff.setObjectName("aiChangeDiff")
+        self.diff.setReadOnly(True)
+        self.diff.setFont(code_font(10))
+        self.diff.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self._highlighter = _DiffHighlighter(self.diff.document())
+        lines = min(max(change.diff.count("\n"), 3), DIFF_VISIBLE_LINES)
+        self.diff.setFixedHeight(self.diff.fontMetrics().lineSpacing() * (lines + 1) + 10)
+
+        self.apply_button = QPushButton(icon("dialog-ok-apply"), "Apply")
+        self.apply_button.setObjectName("aiChangeApply")
+        self.apply_button.setToolTip("Write this change to the file")
+        self.reject_button = QPushButton(icon("dialog-cancel"), "Reject")
+        self.reject_button.setObjectName("aiChangeReject")
+        self.undo_button = QPushButton(icon("edit-undo"), "Undo")
+        self.undo_button.setObjectName("aiChangeUndo")
+        self.undo_button.setVisible(False)
+        self.open_button = QToolButton()
+        self.open_button.setText("Open")
+        self.open_button.setToolTip("Open the file in the editor")
+        self.apply_button.clicked.connect(lambda: self.apply_requested.emit(self))
+        self.reject_button.clicked.connect(lambda: self.reject_requested.emit(self))
+        self.undo_button.clicked.connect(lambda: self.undo_requested.emit(self))
+        self.open_button.clicked.connect(lambda: self.open_requested.emit(self))
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.state, 1)
+        buttons.addWidget(self.open_button)
+        buttons.addWidget(self.reject_button)
+        buttons.addWidget(self.undo_button)
+        buttons.addWidget(self.apply_button)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(4)
+        layout.addWidget(self.title)
+        layout.addWidget(self.diff)
+        layout.addLayout(buttons)
+        self.refresh()
+
+    def refresh(self, message: str = "", level: str = "") -> None:
+        """Show the change's status and the buttons that make sense for it."""
+        status = self.change.status
+        self.apply_button.setVisible(status in ("proposed", "undone"))
+        self.reject_button.setVisible(status == "proposed")
+        self.undo_button.setVisible(status == "applied")
+        self.open_button.setVisible(status != "rejected")
+        text = message or {
+            "proposed": "Waiting for your approval",
+            "applied": "Applied",
+            "rejected": "Rejected",
+            "undone": "Undone - the file is back as it was",
+        }.get(status, status)
+        color = {"error": ERROR_COLOR, "ok": OK_COLOR, "warn": WARN_COLOR}.get(
+            level or ("ok" if status == "applied" else ""), MUTED
+        )
+        self.state.setText(text)
+        self.state.setStyleSheet(f"color: {color};")
 
 
 class AssistantDock(QFrame):
-    """Ask about the open file; answers stream in below."""
+    """Ask about the open file, or let the agent work on the open folder."""
 
     #: Emitted when the user asks to connect a router from the banner.
     connect_requested = Signal()
+    #: Absolute paths the agent wrote (applied or undone), so the editor reloads them.
+    files_changed = Signal(list)
+    #: An absolute path the user wants to see in the editor.
+    open_requested = Signal(str)
 
     def __init__(
         self,
@@ -78,6 +207,8 @@ class AssistantDock(QFrame):
         snapshot: Callable[[], EditorSnapshot],
         *,
         project_id: Callable[[], int | None] | None = None,
+        project_root: Callable[[], str | None] | None = None,
+        has_unsaved: Callable[[str], bool] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
@@ -86,14 +217,36 @@ class AssistantDock(QFrame):
         self.events = events
         self._snapshot = snapshot
         self._project_id = project_id or (lambda: None)
+        self._project_root = project_root or (lambda: None)
+        self._has_unsaved = has_unsaved or (lambda _path: False)
         self._conversation_id: int | None = None
         self._busy = False
         self._worker: Any = None
         self._subscriptions: list[Any] = []
+        self._folder: ProjectFolder | None = None
+        self._cards: list[ChangeCard] = []
+        self._round_text = ""
+        self._stop_requested = False
 
         # -------------------------------------------------------------- header
         title = QLabel("Assistant")
         title.setObjectName("aiAssistantTitle")
+        self.mode_ask = QToolButton()
+        self.mode_ask.setObjectName("aiAssistantModeAsk")
+        self.mode_ask.setText("Ask")
+        self.mode_ask.setToolTip("Ask about the open file")
+        self.mode_agent = QToolButton()
+        self.mode_agent.setObjectName("aiAssistantModeAgent")
+        self.mode_agent.setText("Agent")
+        for button in (self.mode_ask, self.mode_agent):
+            button.setCheckable(True)
+        self.mode_ask.setChecked(True)
+        self._modes = QButtonGroup(self)
+        self._modes.setExclusive(True)
+        self._modes.addButton(self.mode_ask)
+        self._modes.addButton(self.mode_agent)
+        self.mode_agent.toggled.connect(self._mode_changed)
+
         self.new_button = QPushButton(icon("list-add"), "New chat")
         self.new_button.setObjectName("aiAssistantNew")
         self.new_button.setToolTip("Start a fresh conversation")
@@ -101,6 +254,9 @@ class AssistantDock(QFrame):
         header = QHBoxLayout()
         header.setContentsMargins(6, 4, 6, 0)
         header.addWidget(title)
+        header.addSpacing(8)
+        header.addWidget(self.mode_ask)
+        header.addWidget(self.mode_agent)
         header.addStretch(1)
         header.addWidget(self.new_button)
 
@@ -128,6 +284,11 @@ class AssistantDock(QFrame):
         self.transcript = TranscriptView()
         self.transcript.on_copy = self._copy
         self.transcript.setMinimumWidth(240)
+
+        self.apply_all_button = QPushButton(icon("dialog-ok-apply"), "Apply all")
+        self.apply_all_button.setObjectName("aiAssistantApplyAll")
+        self.apply_all_button.setVisible(False)
+        self.apply_all_button.clicked.connect(self.apply_all)
 
         # ------------------------------------------------------------- context
         self.include_file = QCheckBox("File")
@@ -174,12 +335,14 @@ class AssistantDock(QFrame):
         layout.addWidget(self.banner)
         layout.addWidget(self.chips)
         layout.addWidget(self.transcript, 1)
+        layout.addWidget(self.apply_all_button)
         layout.addLayout(context_row)
         layout.addWidget(self.composer)
         layout.addWidget(self.status)
 
-        self._relay = _ChunkRelay(self)
+        self._relay = _Relay(self)
         self._relay.chunk.connect(self.handle_chunk)
+        self._relay.step.connect(self.handle_step)
         self._subscriptions = [
             self.events.subscribe(Topic.AI_STREAM_CHUNK, self.handle_stream_chunk),
         ]
@@ -187,6 +350,13 @@ class AssistantDock(QFrame):
         self.refresh_context()
 
     # ------------------------------------------------------------- context
+    @property
+    def agent_mode(self) -> bool:
+        return self.mode_agent.isChecked()
+
+    def set_agent_mode(self, on: bool) -> None:
+        (self.mode_agent if on else self.mode_ask).setChecked(True)
+
     def refresh_banner(self) -> None:
         """Show the connect banner while no router is configured."""
         try:
@@ -204,19 +374,54 @@ class AssistantDock(QFrame):
             _log.debug("ai.dock_snapshot_failed error=%s", exc)
             return EditorSnapshot()
 
+    def project_root(self) -> str:
+        try:
+            return str(self._project_root() or "")
+        except Exception as exc:  # noqa: BLE001 - no folder is a normal state
+            _log.debug("ai.dock_root_failed error=%s", exc)
+            return ""
+
     def refresh_context(self) -> None:
-        """Update the chips and the "Sees:" line after the file or selection changed."""
+        """Update the mode switch, chips and the "Sees:" line."""
         snap = self.snapshot()
-        self.include_file.setEnabled(snap.has_file)
-        self.include_selection.setEnabled(snap.has_selection)
-        self.sees.setText(
-            describe(
-                snap,
-                include_file=self.include_file.isChecked() and snap.has_file,
-                include_selection=self.include_selection.isChecked(),
-            )
+        root = self.project_root()
+        self.mode_agent.setEnabled(bool(root))
+        self.mode_agent.setToolTip(
+            "Let the AI read this folder and propose changes for you to approve"
+            if root else "Open a folder first (File > Open Folder)"
         )
-        self._rebuild_chips(actions_for(snap.language, has_selection=snap.has_selection))
+        if self.agent_mode and not root and not self._busy:
+            self.set_agent_mode(False)
+            return  # _mode_changed refreshes again
+        self.include_file.setEnabled(snap.has_file)
+        self.include_selection.setEnabled(snap.has_selection and not self.agent_mode)
+        self.include_selection.setVisible(not self.agent_mode)
+        if self.agent_mode:
+            name = root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+            parts = [f"Agent: reads files in {name}, proposes changes for you to approve"]
+            if snap.has_file and self.include_file.isChecked():
+                parts.append(snap.path.replace("\\", "/").rsplit("/", 1)[-1] + " open")
+            self.sees.setText(" · ".join(parts))
+            self._rebuild_chips(agent_actions_for(snap.language))
+        else:
+            self.sees.setText(
+                describe(
+                    snap,
+                    include_file=self.include_file.isChecked() and snap.has_file,
+                    include_selection=self.include_selection.isChecked(),
+                )
+            )
+            self._rebuild_chips(actions_for(snap.language, has_selection=snap.has_selection))
+
+    def _mode_changed(self, _agent: bool) -> None:
+        if not self._busy:
+            self._conversation_id = None  # the two modes use different instructions
+        placeholder = (
+            "Ask the agent to change something in the project…  (Ctrl+Enter)"
+            if self.agent_mode else "Ask about the code, the error, the board…  (Ctrl+Enter)"
+        )
+        self.composer.input.setPlaceholderText(placeholder)
+        self.refresh_context()
 
     def _rebuild_chips(self, actions: list[QuickAction]) -> None:
         keys = [button.property("actionKey") for button in self._chip_buttons()]
@@ -252,13 +457,18 @@ class AssistantDock(QFrame):
         if self._busy:
             return
         self._conversation_id = None
+        self._cards = []
+        self.apply_all_button.setVisible(False)
         self.transcript.clear()
         self.set_status("", "info")
 
     def ask(self, text: str) -> None:
-        """Send *text* with the open file and selection attached."""
+        """Send *text*: to the assistant (Ask) or to the folder agent (Agent)."""
         text = (text or "").strip()
         if self._busy or not text:
+            return
+        if self.agent_mode:
+            self._ask_agent(text)
             return
         snap = self.snapshot()
         try:
@@ -268,23 +478,15 @@ class AssistantDock(QFrame):
                 include_selection=self.include_selection.isChecked(),
                 secrets=self.service.secret_values(),
             )
-            if self._conversation_id is None:
-                conversation = self.service.create_conversation(
-                    _title(text), project_id=self._project_id(), kind=CONVERSATION_KIND
-                )
-                self._conversation_id = conversation.id
+            self._ensure_conversation(text, CONVERSATION_KIND)
         except Exception as exc:  # noqa: BLE001 - report instead of leaving the panel dead
             _log.warning("ai.dock_prepare_failed error=%s", exc)
             self.set_status(f"Could not start: {exc}", "error")
             return
 
-        self.composer.clear()
-        self.transcript.add_message("user", text)
-        self.transcript.start_stream()
-        self._set_busy(True)
-        self.set_status("Thinking...", "busy")
+        self._begin(text)
         conversation_id = self._conversation_id
-        self._worker = Worker(
+        self._start_worker(
             lambda: self.service.send(
                 conversation_id,
                 text,
@@ -292,14 +494,67 @@ class AssistantDock(QFrame):
                 stream=True,
                 purpose="editor",
                 system=EDITOR_SYSTEM_PROMPT,
-            )
+            ),
+            self.handle_result,
         )
-        self._worker.signals.result.connect(self.handle_result)
+
+    def _ask_agent(self, text: str) -> None:
+        root = self.project_root()
+        if not root:
+            self.set_status("Open a folder first (File > Open Folder)", "warn")
+            return
+        snap = self.snapshot() if self.include_file.isChecked() else None
+        try:
+            folder = ProjectFolder(root, secrets=self.service.secret_values())
+            self._ensure_conversation(text, AGENT_KIND)
+        except Exception as exc:  # noqa: BLE001 - report instead of leaving the panel dead
+            _log.warning("ai.agent_prepare_failed error=%s", exc)
+            self.set_status(f"Could not start: {exc}", "error")
+            return
+        self._folder = folder
+        self._stop_requested = False
+        self._begin(text)
+        conversation_id = self._conversation_id
+
+        def send(message: str, *, context: Any = None, system: str = "") -> Any:
+            return self.service.send(
+                conversation_id, message, context=context, stream=True,
+                purpose="agent", system=system,
+            )
+
+        self._start_worker(
+            lambda: run_agent(
+                send, folder, text, snapshot=snap,
+                on_step=lambda kind, detail: self._relay.step.emit(kind, detail),
+                should_stop=lambda: self._stop_requested,
+            ),
+            self.handle_agent_result,
+        )
+
+    def _ensure_conversation(self, text: str, kind: str) -> None:
+        if self._conversation_id is None:
+            conversation = self.service.create_conversation(
+                _title(text), project_id=self._project_id(), kind=kind
+            )
+            self._conversation_id = conversation.id
+
+    def _begin(self, text: str) -> None:
+        self.composer.clear()
+        self.transcript.add_message("user", text)
+        self.transcript.start_stream()
+        self._round_text = ""
+        self._set_busy(True)
+        self.set_status("Thinking...", "busy")
+
+    def _start_worker(self, fn: Callable[[], Any], on_result: Callable[[Any], None]) -> None:
+        self._worker = Worker(fn)
+        self._worker.signals.result.connect(on_result)
         self._worker.signals.error.connect(self.handle_error)
         self._worker.start()
 
     def stop(self) -> None:
-        """Cancel the running request."""
+        """Cancel the running request (and, in Agent mode, the rounds after it)."""
+        self._stop_requested = True
         if self._conversation_id is not None and self.service.stop_request(self._conversation_id):
             self.set_status("Stopping...", "busy")
 
@@ -315,7 +570,40 @@ class AssistantDock(QFrame):
     def handle_chunk(self, conversation_id: int, text: str) -> None:
         """Append streamed text, if it still belongs to the open conversation."""
         if conversation_id == self._conversation_id and text:
+            self._round_text += text
             self.transcript.append_chunk(text)
+
+    @Slot(str, str)
+    def handle_step(self, kind: str, detail: str) -> None:
+        """Agent progress: close the round's bubble, note what happens next."""
+        if kind == "thinking":
+            if detail != "round 1":
+                self.transcript.start_stream()
+                self._round_text = ""
+                self.set_status(f"Thinking ({detail})...", "busy")
+            return
+        self._finish_round()
+        if kind == "read":
+            names = ", ".join(f"`{name.strip()}`" for name in detail.split(","))
+            self._note(f"Reading {names}")
+            self.set_status("Reading files...", "busy")
+        elif kind == "retry":
+            self._note(f"{detail} - asking for corrected changes")
+
+    def _finish_round(self) -> None:
+        """Replace the streamed round with its readable form (no protocol tags)."""
+        shown = visible_text(self._round_text)
+        self.transcript.finish_stream(shown or "*(working…)*")
+        self._round_text = ""
+
+    def _note(self, markdown: str) -> QLabel:
+        label = QLabel(markdown)
+        label.setObjectName("aiAgentNote")
+        label.setTextFormat(Qt.TextFormat.MarkdownText)
+        label.setWordWrap(True)
+        label.setStyleSheet(f"color: {MUTED}; padding: 0 6px;")
+        self.transcript.add_widget(label)
+        return label
 
     @Slot(object)
     def handle_result(self, result: Any) -> None:
@@ -338,6 +626,42 @@ class AssistantDock(QFrame):
             )
             self.set_status(f"{tokens:,} tokens", "ok")
 
+    @Slot(object)
+    def handle_agent_result(self, result: AgentResult) -> None:
+        """The agent finished: show its answer and a card per proposed change."""
+        self._worker = None
+        self._set_busy(False)
+        shown = visible_text(self._round_text)
+        if result.finish_reason == "error":
+            self.transcript.finish_stream(shown or f"*No answer: {result.error}*")
+            self.set_status(result.error or "Request failed", "error")
+            self.refresh_banner()
+        elif result.finish_reason == "cancelled":
+            self.transcript.finish_stream(shown or "*Stopped.*")
+            self.set_status("Stopped", "warn")
+        else:
+            self.transcript.finish_stream(shown or "*(no explanation)*")
+        for change in result.changes:
+            card = ChangeCard(change)
+            card.apply_requested.connect(self.apply_card)
+            card.reject_requested.connect(self.reject_card)
+            card.undo_requested.connect(self.undo_card)
+            card.open_requested.connect(self._open_card)
+            self._cards.append(card)
+            self.transcript.add_widget(card)
+        if result.problems:
+            self._note("Not proposed:\n\n" + "\n".join(f"- {p}" for p in result.problems))
+        self._update_apply_all()
+        if result.finish_reason == "stop":
+            tokens = result.tokens_in + result.tokens_out
+            count = len(result.changes)
+            what = f"{count} change{'s' if count != 1 else ''} to review" if count else "no changes"
+            self.set_status(
+                f"{what} · {tokens:,} tokens · {result.rounds} round{'s' if result.rounds != 1 else ''}",
+                "ok",
+            )
+        self.transcript.scroll_to_bottom()
+
     @Slot(str)
     def handle_error(self, message: str) -> None:
         _log.error("ai.dock_worker_failed error=%s", message)
@@ -346,11 +670,77 @@ class AssistantDock(QFrame):
         self.transcript.finish_stream(f"*No answer: {message}*")
         self.set_status(message, "error")
 
+    # -------------------------------------------------------------- changes
+    @property
+    def cards(self) -> list[ChangeCard]:
+        return list(self._cards)
+
+    def apply_card(self, card: ChangeCard) -> bool:
+        """Write one approved change."""
+        folder = self._folder
+        if folder is None:
+            return False
+        try:
+            path = str(folder.resolve(card.change.path))
+            if self._has_unsaved(path):
+                card.refresh("This file has unsaved edits in the editor - save it first", "error")
+                return False
+            apply_change(folder, card.change)
+        except AgentError as exc:
+            card.refresh(str(exc), "error")
+            return False
+        card.refresh()
+        self.files_changed.emit([path])
+        self._update_apply_all()
+        return True
+
+    def reject_card(self, card: ChangeCard) -> None:
+        card.change.status = "rejected"
+        card.refresh()
+        self._update_apply_all()
+
+    def undo_card(self, card: ChangeCard) -> bool:
+        folder = self._folder
+        if folder is None:
+            return False
+        try:
+            path = str(folder.resolve(card.change.path))
+            if self._has_unsaved(path):
+                card.refresh("This file has unsaved edits in the editor - save it first", "error")
+                return False
+            undo_change(folder, card.change)
+        except AgentError as exc:
+            card.refresh(str(exc), "error")
+            return False
+        card.refresh()
+        self.files_changed.emit([path])
+        self._update_apply_all()
+        return True
+
+    def apply_all(self) -> int:
+        """Apply every change still waiting; returns how many were written."""
+        return sum(1 for card in list(self._cards) if card.change.status == "proposed"
+                   and self.apply_card(card))
+
+    def _open_card(self, card: ChangeCard) -> None:
+        if self._folder is not None:
+            try:
+                self.open_requested.emit(str(self._folder.resolve(card.change.path)))
+            except AgentError as exc:
+                card.refresh(str(exc), "error")
+
+    def _update_apply_all(self) -> None:
+        waiting = sum(1 for card in self._cards if card.change.status == "proposed")
+        self.apply_all_button.setText(f"Apply all ({waiting})")
+        self.apply_all_button.setVisible(waiting > 1)
+
     # ---------------------------------------------------------------- state
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
         self.composer.set_busy(busy)
         self.new_button.setEnabled(not busy)
+        self.mode_ask.setEnabled(not busy)
+        self.mode_agent.setEnabled(not busy and bool(self.project_root()))
         for button in self._chip_buttons():
             button.setEnabled(not busy)
 
@@ -386,4 +776,4 @@ def _title(text: str) -> str:
     return (line[:48] + "…") if len(line) > 48 else (line or "Editor assistant")
 
 
-__all__ = ["CONVERSATION_KIND", "AssistantDock"]
+__all__ = ["AGENT_KIND", "CONVERSATION_KIND", "AssistantDock", "ChangeCard"]

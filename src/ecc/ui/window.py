@@ -239,6 +239,15 @@ class MainWindow(QMainWindow):
 
         file_menu = bar.addMenu("&File")
         file_menu.addAction(make_action(
+            "Open Folder…", self._open_folder, parent=self, shortcut="Ctrl+O",
+        ))
+        self.recent_menu = file_menu.addMenu("Open &Recent")
+        self.recent_menu.aboutToShow.connect(self._fill_recent_menu)
+        file_menu.addAction(make_action(
+            "Close Folder", self._close_folder, parent=self, shortcut="Ctrl+Shift+W",
+        ))
+        file_menu.addSeparator()
+        file_menu.addAction(make_action(
             "New project…", self._new_project, parent=self, shortcut="Ctrl+Shift+N",
         ))
         file_menu.addAction(make_action(
@@ -283,6 +292,14 @@ class MainWindow(QMainWindow):
                 shortcut="Ctrl+B", handler=self.toggle_bottom,
             ),
             Command(
+                id="shell.open_folder", title="Open Folder…", category="Projects",
+                shortcut="Ctrl+O", handler=self._open_folder,
+            ),
+            Command(
+                id="shell.close_folder", title="Close Folder", category="Projects",
+                handler=self._close_folder,
+            ),
+            Command(
                 id="shell.new_project", title="New project…", category="Projects",
                 shortcut="Ctrl+Shift+N", handler=self._new_project,
             ),
@@ -309,6 +326,45 @@ class MainWindow(QMainWindow):
 
     def toggle_bottom(self) -> None:
         self.bottom.setVisible(not self.bottom.isVisible())
+
+    def _open_folder(self) -> None:
+        """File > Open Folder: use any folder on disk as the working project."""
+        directory = QFileDialog.getExistingDirectory(self, "Open Folder")
+        if directory:
+            self._enter_folder(directory)
+
+    def _enter_folder(self, directory: str) -> None:
+        workspace = self.container.get("workspace") if self.container else None
+        if workspace is None:
+            return
+        try:
+            project, created = workspace.open_folder(directory)
+        except Exception as exc:  # noqa: BLE001 - shown to the user, not swallowed
+            _log.warning("shell.open_folder_failed path=%s error=%s", directory, exc)
+            QMessageBox.warning(self, "Open Folder", str(exc))
+            return
+        verb = "Opened" if not created else "Added and opened"
+        self.statusBar().showMessage(f"{verb} {project.name}", 5000)
+        self.shell.show_module("ide")
+
+    def _fill_recent_menu(self) -> None:
+        self.recent_menu.clear()
+        workspace = self.container.get("workspace") if self.container else None
+        folders = workspace.recent_folders() if workspace is not None else []
+        if not folders:
+            self.recent_menu.addAction("(no recent folders)").setEnabled(False)
+            return
+        for item in folders:
+            action = self.recent_menu.addAction(item["name"])
+            action.setToolTip(item["path"])
+            action.setStatusTip(item["path"])
+            action.triggered.connect(lambda _checked=False, p=item["path"]: self._enter_folder(p))
+
+    def _close_folder(self) -> None:
+        workspace = self.container.get("workspace") if self.container else None
+        if workspace is not None and workspace.project is not None:
+            workspace.close_project()
+            self.statusBar().showMessage("Folder closed", 3000)
 
     def _new_project(self) -> None:
         projects = self.container.get("projects") if self.container else None

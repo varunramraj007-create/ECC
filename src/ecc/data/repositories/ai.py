@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select
 
-from ecc.data.models import AIMessage, AIPromptTemplate, Conversation
+from ecc.data.models import AIMessage, AIPromptTemplate, Conversation, Project
 from ecc.data.repositories.base import BaseRepository
 
 BUILTIN_PROMPTS: list[dict[str, Any]] = [
@@ -316,6 +316,7 @@ class MessageRepository(BaseRepository[AIMessage]):
         latency_ms: float = 0.0,
         finish_reason: str = "",
         context: dict[str, Any] | None = None,
+        meta: dict[str, Any] | None = None,
     ) -> AIMessage:
         if sequence is None:
             last = self.session.execute(
@@ -337,6 +338,7 @@ class MessageRepository(BaseRepository[AIMessage]):
             latency_ms=latency_ms,
             finish_reason=finish_reason,
             context_snapshot=context or {},
+            meta=meta or {},
         )
         self.session.add(message)
         conversation.updated_at = time.time()
@@ -392,6 +394,31 @@ class MessageRepository(BaseRepository[AIMessage]):
             conversation.message_count = max((conversation.message_count or 0) - removed, 0)
             self.session.flush()
         return removed
+
+    def ledger_rows(
+        self, *, since: float | None = None, project_id: int | None = None
+    ) -> list[tuple[AIMessage, str, int | None, str]]:
+        """Every AI reply, newest first, with its conversation's kind and project.
+
+        One row per request: the reply carries the request's model, tokens in
+        and out, latency and outcome.  Returns ``(message, kind, project_id,
+        project_name)``.
+        """
+        query = (
+            select(AIMessage, Conversation.kind, Conversation.project_id, Project.name)
+            .join(Conversation, AIMessage.conversation_id == Conversation.id)
+            .outerjoin(Project, Conversation.project_id == Project.id)
+            .where(AIMessage.role == "assistant")
+            .order_by(AIMessage.created_at.desc(), AIMessage.id.desc())
+        )
+        if since is not None:
+            query = query.where(AIMessage.created_at >= since)
+        if project_id is not None:
+            query = query.where(Conversation.project_id == project_id)
+        return [
+            (message, str(kind or ""), project, str(name or ""))
+            for message, kind, project, name in self.session.execute(query).all()
+        ]
 
     def total_tokens(self) -> dict[str, int]:
         rows = self.session.execute(

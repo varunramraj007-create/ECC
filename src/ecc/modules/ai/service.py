@@ -68,6 +68,31 @@ TASK_INPUT_CHARS = 20_000
 #: Messages fetched for the conversation list.
 CONVERSATION_PAGE = 50
 
+#: Requests listed in the usage ledger's "recent" table.
+LEDGER_RECENT = 50
+
+#: Which part of ECC sent a request, for the usage ledger.  Anything not listed
+#: (a task prompt such as ``commit_message``) is shown title-cased.
+PURPOSE_LABELS: dict[str, str] = {
+    "chat": "Chat",
+    "regenerate": "Chat (regenerate)",
+    "editor": "Editor assistant",
+    "agent": "Folder agent",
+    "task": "Task",
+}
+
+
+def purpose_label(purpose: str) -> str:
+    """Human name of the feature that sent a request."""
+    key = (purpose or "").strip()
+    return PURPOSE_LABELS.get(key) or (key.replace("_", " ").capitalize() if key else "Other")
+
+
+def is_priced(model: str) -> bool:
+    """True when ECC knows what *model* costs (router and local models it does not)."""
+    info = model_info(model)
+    return bool(info.input_cost_per_1k or info.output_cost_per_1k)
+
 
 class AIService:
     """Conversations, streaming completions and prompt-driven task helpers."""
@@ -689,41 +714,76 @@ class AIService:
         )
 
     # ------------------------------------------------------------------ usage
-    def token_usage(self) -> dict[str, Any]:
-        """Token and cost totals across every stored message.
+    def ledger(
+        self, limit: int | None = LEDGER_RECENT, *, since: float | None = None,
+        project_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """One entry per AI request, newest first: what sent it and what it used.
 
-        Returns ``tokens_in``, ``tokens_out``, ``tokens_total``, ``cost_usd``,
-        ``messages``, ``by_role`` (the repository's grouped sum, so it stays one
-        query) and ``by_model`` / ``by_model_cost`` for the usage table.
+        Each entry has ``at`` (epoch seconds), ``purpose`` and ``feature``,
+        ``model``, ``provider``, ``tokens_in``, ``tokens_out``, ``latency_ms``,
+        ``status`` (``ok``, ``error`` or ``cancelled``), ``cost_usd`` (``None``
+        when ECC has no price for the model), ``project_id`` and ``project``.
         """
         with self._db_session() as session:
-            repo = MessageRepository(session)
-            by_role = repo.total_tokens()
-            messages = [m for m in repo.find_all() if m.role == "assistant"]
-        cost = 0.0
-        model_tokens: dict[str, int] = {}
-        model_cost: dict[str, float] = {}
-        for message in messages:
-            spent = float(message.cost_usd or 0.0)
-            cost += spent
-            if not message.model:
-                continue
-            model = str(message.model)
-            model_tokens[model] = model_tokens.get(model, 0) + int(
-                (message.tokens_in or 0) + (message.tokens_out or 0)
+            rows = MessageRepository(session).ledger_rows(since=since, project_id=project_id)
+            entries = [_ledger_entry(*row) for row in rows]
+        return entries if limit is None else entries[: max(int(limit), 0)]
+
+    def token_usage(
+        self, *, since: float | None = None, project_id: int | None = None
+    ) -> dict[str, Any]:
+        """Totals for the usage panel, from the ledger.
+
+        ``tokens_in`` / ``tokens_out`` are what the requests sent and received;
+        ``requests``, ``failed`` and ``cancelled`` count them; ``today`` repeats
+        the totals since local midnight; ``avg_in`` is the average input per
+        request (a router that adds its own instructions shows up here).
+        ``cost_usd`` adds up only priced models - ``priced`` says whether any
+        were.  ``by_feature``, ``by_model``, ``by_project`` break the totals
+        down and ``recent`` lists the latest requests.
+        """
+        entries = self.ledger(None, since=since, project_id=project_id)
+        midnight = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
+
+        def totals(items: list[dict[str, Any]]) -> dict[str, Any]:
+            return {
+                "requests": len(items),
+                "tokens_in": sum(e["tokens_in"] for e in items),
+                "tokens_out": sum(e["tokens_out"] for e in items),
+                "failed": sum(1 for e in items if e["status"] == "error"),
+            }
+
+        def grouped(key: str) -> dict[str, dict[str, Any]]:
+            groups: dict[str, list[dict[str, Any]]] = {}
+            for entry in entries:
+                groups.setdefault(str(entry[key] or "-"), []).append(entry)
+            summary = {name: totals(items) for name, items in groups.items()}
+            for name, items in groups.items():
+                priced = [e["cost_usd"] for e in items if e["cost_usd"] is not None]
+                summary[name]["cost_usd"] = round(sum(priced), 6) if priced else None
+            return dict(
+                sorted(summary.items(), key=lambda kv: -(kv[1]["tokens_in"] + kv[1]["tokens_out"]))
             )
-            model_cost[model] = round(model_cost.get(model, 0.0) + spent, 6)
-        tokens_in = by_role.get("user", 0)
-        tokens_out = by_role.get("assistant", 0)
+
+        overall = totals(entries)
+        priced = [e["cost_usd"] for e in entries if e["cost_usd"] is not None]
+        answered = [e for e in entries if e["status"] == "ok"]
+        by_model = grouped("model")
         return {
-            "tokens_in": tokens_in,
-            "tokens_out": tokens_out,
-            "tokens_total": tokens_in + tokens_out,
-            "cost_usd": round(cost, 4),
-            "messages": len(messages),
-            "by_role": by_role,
-            "by_model": dict(sorted(model_tokens.items(), key=lambda kv: -kv[1])),
-            "by_model_cost": dict(sorted(model_cost.items(), key=lambda kv: -kv[1])),
+            **overall,
+            "tokens_total": overall["tokens_in"] + overall["tokens_out"],
+            "cancelled": sum(1 for e in entries if e["status"] == "cancelled"),
+            "messages": overall["requests"],
+            "avg_in": round(sum(e["tokens_in"] for e in answered) / len(answered)) if answered else 0,
+            "cost_usd": round(sum(priced), 4),
+            "priced": bool(priced),
+            "today": totals([e for e in entries if e["at"] >= midnight]),
+            "by_feature": grouped("feature"),
+            "by_model": by_model,
+            "by_model_cost": {name: row["cost_usd"] for name, row in by_model.items()},
+            "by_project": grouped("project"),
+            "recent": entries[:LEDGER_RECENT],
         }
 
     def conversation_usage(self, conversation: Any) -> dict[str, Any]:
@@ -861,7 +921,7 @@ class AIService:
             result.finish_reason = "cancelled"
             result.error = token.reason
 
-        stored = self._append_assistant(conversation_id, result)
+        stored = self._append_assistant(conversation_id, result, purpose)
         sink["result"] = stored
         self.events.publish(
             Topic.AI_REQUEST_FINISHED,
@@ -958,8 +1018,14 @@ class AIService:
             ]
         return history
 
-    def _append_assistant(self, conversation_id: int, result: CompletionResult) -> CompletionResult:
-        """Persist the reply (including failures) so the transcript stays honest."""
+    def _append_assistant(
+        self, conversation_id: int, result: CompletionResult, purpose: str = "chat"
+    ) -> CompletionResult:
+        """Persist the reply (including failures) so the transcript stays honest.
+
+        The reply doubles as the usage ledger's record of the request, so it also
+        notes which feature sent it.
+        """
         try:
             with self._db_session() as session:
                 repo = ConversationRepository(session)
@@ -979,6 +1045,7 @@ class AIService:
                     cost_usd=result.cost_usd,
                     latency_ms=result.latency_ms,
                     finish_reason=result.finish_reason,
+                    meta={"purpose": purpose},
                 )
                 repo.touch(row)
         except StorageError as exc:
@@ -1236,10 +1303,38 @@ def _title_from(body: str, task: str) -> str:
     return label.title()
 
 
+
+def _ledger_entry(message: Any, kind: str, project_id: int | None, project: str) -> dict[str, Any]:
+    """A stored reply as a ledger entry (see :meth:`AIService.ledger`)."""
+    meta = message.meta if isinstance(message.meta, dict) else {}
+    purpose = str(meta.get("purpose") or kind or "chat")
+    finish = str(message.finish_reason or "")
+    model = str(message.model or "")
+    return {
+        "id": message.id,
+        "at": float(message.created_at or 0.0),
+        "purpose": purpose,
+        "feature": purpose_label(purpose),
+        "model": model,
+        "provider": str(message.provider or ""),
+        "tokens_in": int(message.tokens_in or 0),
+        "tokens_out": int(message.tokens_out or 0),
+        "latency_ms": float(message.latency_ms or 0.0),
+        "status": "error" if finish == "error" else "cancelled" if finish == "cancelled" else "ok",
+        "cost_usd": float(message.cost_usd or 0.0) if is_priced(model) else None,
+        "conversation_id": message.conversation_id,
+        "project_id": project_id,
+        "project": project or ("No folder" if project_id is None else f"Project {project_id}"),
+    }
+
 __all__ = [
     "CONVERSATION_PAGE",
     "DEFAULT_MAX_TOKENS",
     "HISTORY_RESERVE",
+    "LEDGER_RECENT",
+    "PURPOSE_LABELS",
     "TASK_INPUT_CHARS",
     "AIService",
+    "is_priced",
+    "purpose_label",
 ]

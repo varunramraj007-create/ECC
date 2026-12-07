@@ -31,6 +31,7 @@ The view never writes to the database - everything goes through
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -974,24 +975,50 @@ class PromptGallery(QWidget):
 
 
 class UsagePanel(QWidget):
-    """Token and cost totals, refreshed on demand."""
+    """The token ledger: totals, and where the tokens went."""
 
     refresh_requested = Signal()
+
+    #: (tab title, object name, column headers) for each breakdown table.
+    TABLES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+        ("Recent requests", "aiUsageRecent", ("When", "Feature", "Model", "In", "Out", "Seconds", "Result")),
+        ("By feature", "aiUsageFeatures", ("Feature", "Requests", "In", "Out", "Failed")),
+        ("By model", "aiUsageTable", ("Model", "Requests", "In", "Out", "Cost (USD)")),
+        ("By folder", "aiUsageFolders", ("Folder", "Requests", "In", "Out")),
+    )
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.totals = QLabel("-")
         self.totals.setObjectName("aiUsageTotals")
+        self.totals.setTextFormat(Qt.TextFormat.RichText)
+        self.totals.setWordWrap(True)
 
-        self.table = QTableWidget(0, 3)
-        self.table.setObjectName("aiUsageTable")
-        self.table.setHorizontalHeaderLabels(["Model", "Tokens", "Cost (USD)"])
-        header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.note = QLabel(
+            "Input is everything sent with a request: your question, attached code, "
+            "earlier messages and any instructions your router adds."
+        )
+        self.note.setObjectName("aiUsageNote")
+        self.note.setWordWrap(True)
+        self.note.setStyleSheet(f"color: {MUTED};")
+
+        self.tabs = QTabWidget()
+        self.tables: dict[str, QTableWidget] = {}
+        for title, name, headers in self.TABLES:
+            table = QTableWidget(0, len(headers))
+            table.setObjectName(name)
+            table.setHorizontalHeaderLabels(list(headers))
+            header = table.horizontalHeader()
+            for column in range(len(headers)):
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+            header.setStretchLastSection(True)
+            table.verticalHeader().setVisible(False)
+            table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            self.tables[name] = table
+            self.tabs.addTab(table, title)
+        #: Kept under its old name: the per-model table.
+        self.table = self.tables["aiUsageTable"]
 
         refresh = QPushButton(icon("view-refresh"), "Refresh")
         refresh.clicked.connect(self.refresh_requested.emit)
@@ -999,30 +1026,79 @@ class UsagePanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         layout.addWidget(self.totals)
-        layout.addWidget(self.table, 1)
+        layout.addWidget(self.note)
+        layout.addWidget(self.tabs, 1)
         layout.addWidget(refresh, 0, Qt.AlignmentFlag.AlignRight)
 
     def update_usage(self, usage: dict[str, Any]) -> None:
         """Fill the panel from :meth:`AIService.token_usage` output."""
-        self.totals.setText(
-            f"{usage.get('tokens_total', 0):,} tokens across "
-            f"{usage.get('messages', 0):,} assistant messages  {MIDDOT}  "
-            f"estimated spend ${usage.get('cost_usd', 0.0):.4f}"
+        today = usage.get("today") or {}
+        failed = int(usage.get("failed", 0) or 0)
+        cost = (
+            f"estimated spend ${float(usage.get('cost_usd', 0.0) or 0.0):.4f}"
+            if usage.get("priced")
+            else "cost: not priced (ECC has no price list for router or local models)"
         )
-        models = usage.get("by_model") or {}
-        costs = usage.get("by_model_cost") or {}
-        self.table.setRowCount(len(models))
-        for row, (model, tokens) in enumerate(sorted(models.items(), key=lambda kv: -kv[1])):
-            self.table.setItem(row, 0, QTableWidgetItem(str(model)))
-            self.table.setItem(row, 1, QTableWidgetItem(f"{tokens:,}"))
-            cost = costs.get(model)
-            self.table.setItem(
-                row,
-                2,
-                QTableWidgetItem(
-                    f"${cost:.4f}" if isinstance(cost, (int, float)) else "local / free"
-                ),
-            )
+        self.totals.setText(
+            f"<b>Today</b>: {int(today.get('requests', 0)):,} requests {MIDDOT} "
+            f"{int(today.get('tokens_in', 0)):,} in {MIDDOT} {int(today.get('tokens_out', 0)):,} out<br>"
+            f"<b>All time</b>: {int(usage.get('requests', 0)):,} requests"
+            + (f" ({failed:,} failed)" if failed else "")
+            + f" {MIDDOT} {int(usage.get('tokens_in', 0)):,} in {MIDDOT} "
+            f"{int(usage.get('tokens_out', 0)):,} out {MIDDOT} "
+            f"average input {int(usage.get('avg_in', 0)):,} per request<br>{cost}"
+        )
+        self._fill("aiUsageRecent", [_recent_row(entry) for entry in usage.get("recent") or []])
+        self._fill(
+            "aiUsageFeatures",
+            [
+                (name, row["requests"], row["tokens_in"], row["tokens_out"], row["failed"])
+                for name, row in (usage.get("by_feature") or {}).items()
+            ],
+        )
+        self._fill(
+            "aiUsageTable",
+            [
+                (
+                    name, row["requests"], row["tokens_in"], row["tokens_out"],
+                    f"${row['cost_usd']:.4f}" if row.get("cost_usd") is not None else "not priced",
+                )
+                for name, row in (usage.get("by_model") or {}).items()
+            ],
+        )
+        self._fill(
+            "aiUsageFolders",
+            [
+                (name, row["requests"], row["tokens_in"], row["tokens_out"])
+                for name, row in (usage.get("by_project") or {}).items()
+            ],
+        )
+
+    def _fill(self, name: str, rows: list[tuple[Any, ...]]) -> None:
+        table = self.tables[name]
+        table.setRowCount(len(rows))
+        for r, values in enumerate(rows):
+            for c, value in enumerate(values):
+                text = f"{value:,}" if isinstance(value, int) else str(value)
+                item = QTableWidgetItem(text)
+                if isinstance(value, int):
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                table.setItem(r, c, item)
+
+
+def _recent_row(entry: dict[str, Any]) -> tuple[Any, ...]:
+    """One ledger entry as a row of the "Recent requests" table."""
+    when = time.strftime("%d %b %H:%M", time.localtime(float(entry.get("at", 0.0) or 0.0)))
+    result = {"error": "failed", "cancelled": "stopped"}.get(str(entry.get("status")), "ok")
+    return (
+        when,
+        str(entry.get("feature", "")),
+        str(entry.get("model", "")) or "-",
+        int(entry.get("tokens_in", 0) or 0),
+        int(entry.get("tokens_out", 0) or 0),
+        f"{float(entry.get('latency_ms', 0.0) or 0.0) / 1000:.1f}",
+        result,
+    )
 
 
 class ChatView(QWidget):

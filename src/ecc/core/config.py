@@ -80,6 +80,11 @@ class AIConfig:
     temperature: float = 0.2
     stream: bool = True
     request_timeout: float = 120.0
+    #: Seconds a streamed reply may send nothing at all before ECC gives up on
+    #: that try and asks again (up to ``max_retries`` times).  A router that
+    #: has gone quiet rarely recovers, while a fresh try usually answers in
+    #: seconds.  0 waits the full ``request_timeout``.
+    reply_silence_timeout: float = 45.0
     max_retries: int = 2
     send_telemetry: bool = False
     #: Address of the OpenAI-compatible AI router (9Router or similar).  The

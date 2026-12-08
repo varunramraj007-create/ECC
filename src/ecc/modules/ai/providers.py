@@ -37,11 +37,13 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import random
+import re
 import threading
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -70,6 +72,15 @@ BODY_EXCERPT = 800
 RETRY_BASE_DELAY = 0.5
 RETRY_MAX_DELAY = 12.0
 RETRY_JITTER = 0.3
+#: Default for ``ai.reply_silence_timeout``: how long a streamed reply may send
+#: nothing before that try is given up and retried.
+REPLY_SILENCE_TIMEOUT = 45.0
+#: Longest "retry after" a rate limit is waited out.  A server that asks for
+#: more (one router asked for 1m 28s) gets an error the user can act on now,
+#: instead of a chat that looks frozen.
+RATE_LIMIT_MAX_WAIT = 20.0
+#: A 429 whose message says this is out of quota or credit: waiting won't help.
+_QUOTA_WORDS = re.compile(r"quota|insufficient[_ ]credit|billing|credit balance", re.IGNORECASE)
 
 #: Streaming granularity of the offline stub, so the UI code path is exercised.
 ECHO_CHUNK_CHARS = 24
@@ -349,6 +360,59 @@ class CancellationToken:
             )
 
 
+#: How often :func:`until_cancelled` looks at the token while the server is silent.
+CANCEL_POLL = 0.05
+
+_END = object()
+
+
+def until_cancelled[T](
+    items: Iterable[T], cancel: CancellationToken | None, *, poll: float = CANCEL_POLL
+) -> Iterator[T]:
+    """Yield from *items*, ending the moment *cancel* is set.
+
+    A provider's stream blocks while the server says nothing, and a router can
+    say nothing for 20 seconds while a slow model starts, so a token checked
+    between chunks leaves Stop doing nothing until the first word arrives.
+    Here the stream is read on a helper thread and the token is looked at every
+    *poll* seconds, so a cancel ends the wait at once: the iterator just stops,
+    as it does when Stop lands between chunks.
+
+    The helper thread is left to finish: it closes the stream as soon as the
+    server sends anything (or the request times out), and what it reads is
+    dropped.  Errors from *items* are raised here, in the caller's thread.
+    """
+    if cancel is None:
+        yield from items
+        return
+    handoff: queue.Queue[tuple[bool, Any]] = queue.Queue()
+
+    def pump() -> None:
+        try:
+            for item in items:
+                handoff.put((True, item))
+                if cancel.cancelled:
+                    break
+        except BaseException as exc:  # noqa: BLE001 - handed to the caller's thread
+            handoff.put((False, exc))
+        else:
+            handoff.put((True, _END))
+
+    threading.Thread(target=pump, name="ecc-ai-stream", daemon=True).start()
+    while True:
+        try:
+            ok, item = handoff.get(timeout=poll)
+        except queue.Empty:
+            if cancel.cancelled:
+                return
+            continue
+        if not ok:
+            raise item
+        if item is _END or cancel.cancelled:
+            return
+        yield item
+
+
 # ======================================================================= retry
 
 
@@ -377,7 +441,9 @@ def retry(
         try:
             return func()
         except ProviderRateLimit as exc:
-            if attempt >= max_retries:
+            if not exc.retryable or attempt >= max_retries:
+                raise
+            if float(exc.retry_after or 0) > RATE_LIMIT_MAX_WAIT:
                 raise
             attempt += 1
             delay = float(exc.retry_after or 0) or _backoff(attempt, base_delay, max_delay, jitter, rng)
@@ -558,6 +624,7 @@ class HttpClient:
         params: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
         timeout: float | None = None,
+        silence: float = 0.0,
         provider: str = "",
     ) -> Iterator[str]:
         """Yield decoded response lines.
@@ -565,14 +632,20 @@ class HttpClient:
         A status of ``400`` or worse raises the matching
         :class:`ProviderError` *before* the first line is yielded, which is what
         lets :func:`retry` replay a failed stream open.
+
+        *silence*, when set, is the longest the server may send nothing at all
+        (no headers, no line, no keep-alive) before a retryable timeout is
+        raised; *timeout* still bounds connecting.
         """
         client = self._ensure()
         deadline = float(timeout or self.timeout)
+        quiet = min(float(silence), deadline) if silence and silence > 0 else deadline
         merged = {**self._headers, **(headers or {})}
         try:
             if _httpx is not None:
+                limits = _httpx.Timeout(deadline, read=quiet)
                 with client.stream(
-                    method, url, json=json_body, params=params, headers=merged, timeout=deadline
+                    method, url, json=json_body, params=params, headers=merged, timeout=limits
                 ) as response:
                     if response.status_code >= 400:
                         body = response.read().decode("utf-8", "replace")
@@ -583,7 +656,7 @@ class HttpClient:
                 return
             response = client.request(
                 method, url, json=json_body, params=params, headers=merged,
-                timeout=deadline, stream=True,
+                timeout=(deadline, quiet), stream=True,
             )
             try:
                 if response.status_code >= 400:
@@ -598,8 +671,9 @@ class HttpClient:
         except ProviderError:
             raise
         except _timeout_errors() as exc:
+            went_quiet = quiet < deadline and "read" in type(exc).__name__.lower()
             raise ProviderError(
-                f"Stream timed out after {deadline:g}s",
+                f"No reply for {quiet:g}s" if went_quiet else f"Stream timed out after {deadline:g}s",
                 provider=provider,
                 retryable=True,
                 timeout=True,
@@ -626,12 +700,14 @@ def status_error(
             hint="Add the API key in Settings > AI, or set ECC_SECRET_<NAME> in the environment.",
         )
     if status == 429:
+        out_of_quota = bool(_QUOTA_WORDS.search(message))
         return ProviderRateLimit(
-            f"{provider}: rate limited - {message}",
+            f"{provider}: {'out of quota' if out_of_quota else 'rate limited'} - {message}",
             retry_after=_retry_after(hdrs),
             provider=provider,
             status_code=status,
-            retryable=True,
+            retryable=not out_of_quota,
+            hint="Pick another model in the chat's Model box." if out_of_quota else "",
         )
     if status in (408, 504):
         return ProviderError(
@@ -741,6 +817,10 @@ class AIProvider(ABC):
         )
         self.max_retries = int(
             max_retries if max_retries is not None else getattr(ai_config, "max_retries", 2) or 0
+        )
+        #: Longest a streamed reply may send nothing before the try is retried.
+        self.silence_timeout = float(
+            getattr(ai_config, "reply_silence_timeout", REPLY_SILENCE_TIMEOUT) or 0.0
         )
         self._http = http or HttpClient(timeout=self.timeout)
         self._key: str | None = None
@@ -934,7 +1014,8 @@ class AIProvider(ABC):
         def open_stream() -> tuple[Iterator[str], str | None]:
             lines = iter(
                 self._http.stream_lines(
-                    "POST", url, json_body=payload, headers=self.auth_headers(), provider=self.name
+                    "POST", url, json_body=payload, headers=self.auth_headers(),
+                    silence=self.silence_timeout, provider=self.name,
                 )
             )
             return lines, next(lines, None)
@@ -1135,6 +1216,9 @@ class RouterProvider(OpenAIProvider):
             base_url or os.environ.get("ECC_ROUTER_URL") or getattr(ai_config, "router_url", "")
         ).strip()
         self.default_model = (model or getattr(ai_config, "default_model", "") or "").strip()
+        self.silence_timeout = float(
+            getattr(ai_config, "reply_silence_timeout", self.silence_timeout) or 0.0
+        )
         self._remote_models: tuple[str, ...] = ()
 
     def available(self) -> bool:
@@ -1406,6 +1490,9 @@ class OllamaProvider(AIProvider):
     ) -> None:
         super().__init__(credentials, **kwargs)
         self.base_url = base_url or os.environ.get("ECC_OLLAMA_URL") or "http://localhost:11434"
+        # A local model can take minutes to load before its first word: silence
+        # here means "loading", not "gone".
+        self.silence_timeout = 0.0
 
     @property
     def models(self) -> tuple[ModelInfo, ...]:

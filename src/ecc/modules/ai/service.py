@@ -53,6 +53,7 @@ from .providers import (
     ProviderRegistry,
     estimate_cost,
     model_info,
+    until_cancelled,
 )
 
 _log = get_logger(__name__)
@@ -167,7 +168,7 @@ class AIService:
             providers = list(self._providers.values())
             self._providers.clear()
         for conversation_id in conversations:
-            self.stop_request(conversation_id, reason="application shutting down")
+            self.stop_request(conversation_id, reason="ECC was closed before the reply arrived")
         for provider in providers:
             try:
                 provider.close()
@@ -258,7 +259,8 @@ class AIService:
             self.events.publish(Topic.AI_CREDENTIALS_CHANGED, credential=router_lib.ROUTER_KEY_NAME)
         else:  # pragma: no cover - the bus is always present
             self.on_credentials_changed()
-        _log.info("ai.router_configured url=%s models=%d", self.ai_config.router_url, len(check.models))
+        # The address is the user's own: it stays out of the log, like the key.
+        _log.info("ai.router_configured models=%d model=%s", len(check.models), self.ai_config.default_model)
         return check
 
     def default_provider_name(self) -> str:
@@ -895,7 +897,8 @@ class AIService:
             if stream:
                 chunks: list[str] = []
                 usage: dict[str, Any] = {}
-                for chunk in provider.stream(request, cancel=token):
+                # until_cancelled: Stop must not wait for the server's next word.
+                for chunk in until_cancelled(provider.stream(request, cancel=token), token):
                     if chunk.done:
                         usage = dict(chunk.usage or {})
                     if chunk.text:
@@ -999,16 +1002,15 @@ class AIService:
         )
         if assembled.text:
             content = f"{prompt_text}\n\n---\n\nContext captured by the Engineering Command Center:\n\n{assembled.text}"
-        if messages and messages[-1].role == "user":
-            messages.append(ChatMessage("user", content))
-        elif messages:
-            messages[-1].content = f"{messages[-1].content}\n\n{content}"
-        else:
-            messages.append(ChatMessage("user", content))
+        messages.append(ChatMessage("user", content))
         return messages
 
     def _fit_history(self, history: list[dict[str, str]], limit: int) -> list[dict[str, str]]:
-        """Most recent turns that fit in *limit* tokens, oldest first."""
+        """Most recent turns that fit in *limit* tokens, oldest first.
+
+        Never starts on a reply: a model shown an answer without its question
+        is more confused than one shown neither.
+        """
         budget = max(int(limit), 256)
         used = 0
         kept: list[dict[str, str]] = []
@@ -1018,24 +1020,53 @@ class AIService:
                 break
             kept.append(entry)
             used += cost
-        return list(reversed(kept))
+        kept.reverse()
+        while kept and kept[0].get("role") != "user":
+            kept.pop(0)
+        return kept
+
+    @staticmethod
+    def _answered_turns(messages: list[Any]) -> list[dict[str, str]]:
+        """The earlier exchanges worth showing the model: each question with its real answer.
+
+        Left out, with the question they answered: failed requests ("AI request
+        failed ..."), the offline stub's canned replies, and empty replies. Sent
+        as history they are not context but noise, and a model asked "hi" after
+        them answers the noise - it copied the stub's "configure a provider"
+        advice back to the user. A question that never got a reply is left out too.
+        """
+        turns: list[dict[str, str]] = []
+        question: Any = None
+        for message in messages:
+            if message.role == "user":
+                question = message
+            elif message.role == "assistant" and question is not None:
+                failed = (message.finish_reason or "") == "error"
+                stub = (message.provider or "") == "echo"
+                if not failed and not stub and (message.content or "").strip():
+                    turns.append({"role": "user", "content": question.content})
+                    turns.append({"role": "assistant", "content": message.content})
+                question = None
+        return turns
 
     def _append_user(self, conversation_id: int, text: str, assembled: Any) -> list[dict[str, str]]:
-        """Persist the user turn and return the full history for context fitting."""
+        """Persist the user turn and return the earlier exchanges to send as history.
+
+        The new turn itself is not part of the history: :meth:`_build_messages`
+        sends it last, with its context, exactly once.
+        """
         snapshot = {"sources": assembled.kinds, "tokens": assembled.tokens, "limit": assembled.limit}
         if assembled.dropped:
             snapshot["dropped"] = assembled.dropped
         with self._db_session() as session:
             repo = ConversationRepository(session)
             row = self._require_row(repo, conversation_id)
+            earlier = sorted(row.messages, key=lambda m: m.sequence)
+            history = self._answered_turns(earlier)
             MessageRepository(session).append(
                 row, "user", redact(text), provider="", model="",
                 context=snapshot, finish_reason="submitted",
             )
-            history = [
-                {"role": message.role, "content": message.content}
-                for message in sorted(row.messages, key=lambda m: m.sequence)
-            ]
         return history
 
     def _append_assistant(
